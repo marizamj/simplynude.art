@@ -1,0 +1,5 @@
+# Minimal config for `supabase functions deploy`.
+# The bid endpoint is public: bidders are not signed in. Abuse is limited by
+# validation, a honeypot field and a per-person rate limit in place_bid.
+[functions.place-bid]
+verify_jwt = false

@@ -1,0 +1,49 @@
+# simplynude.art
+
+Nadia's site, moved off Tilda into plain HTML.
+
+| Path | What it is |
+|---|---|
+| `/` | The *simply nude* landing page: a copy of the Tilda page |
+| `/fundraiser/` | The fundraiser for Nadia's treatment |
+| `/fundraiser/auction/` | Silent auction: catalogue, artwork pages, venue screen (`screen.html`) |
+
+```
+index.html                 landing page
+assets/                    images and fonts for the landing page (see "Before Tilda ends")
+fundraiser/index.html      fundraiser page
+fundraiser/img/            photos of Nadia
+fundraiser/auction/        auction pages (static); set Supabase keys in config.js
+backend/                   auction database, bid function, tests (never published)
+scripts/fetch-tilda-assets.sh
+.github/workflows/pages.yml  deploys the site to GitHub Pages on every push to main
+CNAME                      custom domain for GitHub Pages
+```
+
+No build step. To preview locally, run `python3 -m http.server 8000` and open http://localhost:8000.
+
+## Before Tilda ends: copy the images
+
+Until you do this, the landing page loads its cover photo and Nadia's portrait from Tilda's CDN, so it keeps working in the meantime. Run this once on your Mac, **while the Tilda site is still live**:
+
+```bash
+./scripts/fetch-tilda-assets.sh
+git add assets && git commit -m "Self-host landing page images and font" && git push
+```
+
+It downloads the cover photo, the author photo, the favicon and the share image into `assets/`. It also tries to fetch Tilda Sans, the font the old page used, which is open source. If the font isn't available, the page uses Jost, which looks very close.
+
+## Hosting on GitHub Pages
+
+1. In the repo, open **Settings → Pages → Build and deployment** and set **Source: GitHub Actions**. Every push to `main` then deploys. Only `index.html`, `assets/` and `fundraiser/` are published; `backend/` is not.
+2. In the same Pages settings, set **Custom domain** to `simplynude.art` and tick **Enforce HTTPS** once it becomes available.
+3. **DNS** (at your domain registrar), replacing the records that point to Tilda:
+   - `A` records for `simplynude.art`: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   - `CNAME` for `www`: `<your-github-user>.github.io`
+4. Wait for DNS to update, from a few minutes to a few hours. Then check `https://simplynude.art/`, `/fundraiser/` and `/fundraiser/auction/`.
+
+GitHub Pages is free for public repositories. The repo holds no secrets: the Supabase anon key in `config.js` is meant to be public, and every other key lives in Supabase secrets.
+
+## Auction
+
+See [backend/README.md](backend/README.md) for setting up Supabase, email, SMS and the venue screen.

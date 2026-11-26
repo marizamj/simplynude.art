@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artwork</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/supabase.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a href="index.html">← All works</a>
+    <span id="clock" class="pill"></span>
+  </header>
+  <p id="loadErr" class="notice bad" role="status"></p>
+  <main class="art" hidden id="main">
+    <div class="media" id="media"></div>
+    <div class="side">
+      <div>
+        <span class="lot" id="lot"></span>
+        <h1 id="t"></h1>
+        <p class="muted" id="by"></p>
+        <p id="desc"></p>
+      </div>
+
+      <div class="box" aria-live="polite">
+        <div class="muted small" id="curLabel">Current highest bid</div>
+        <div class="big" id="cur"></div>
+        <div class="muted" id="leader"></div>
+        <div class="small" id="nextMin"></div>
+      </div>
+
+      <div class="box">
+        <h2 style="font-size:24px; margin-bottom:12px">Place a bid</h2>
+        <p id="result" class="notice" role="status"></p>
+        <form id="f" novalidate>
+          <label>Your bid (€)
+            <input id="amount" name="amount" type="number" inputmode="decimal" step="1" min="1" required>
+            <span class="err" id="e-amount"></span>
+          </label>
+          <div class="row" id="quick"></div>
+          <label>Full name
+            <input id="name" name="name" type="text" autocomplete="name" required maxlength="100">
+            <span class="err" id="e-name"></span>
+          </label>
+          <label>Name shown with your bid <span class="muted small">Optional. Your first name if empty.</span>
+            <input id="display_name" name="display_name" type="text" maxlength="40" autocomplete="nickname">
+            <span class="err" id="e-display_name"></span>
+          </label>
+          <label>Email
+            <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required>
+            <span class="err" id="e-email"></span>
+          </label>
+          <label>Mobile number <span class="muted small">We text you if someone outbids you.</span>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="06 1234 5678">
+            <span class="err" id="e-phone"></span>
+          </label>
+          <div class="hp" aria-hidden="true"><label>Website <input id="website" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <label class="check"><input id="consent" type="checkbox" required>
+            <span>We use your contact details only for this auction: to tell you if you're outbid and to arrange payment and pickup if you win. They're deleted after the auction.</span>
+          </label>
+          <span class="err" id="e-consent"></span>
+          <label class="check"><input id="remember" type="checkbox" checked> <span>Remember my details on this phone</span></label>
+          <button id="go" type="submit">Place bid</button>
+        </form>
+      </div>
+
+      <div class="box">
+        <h2 style="font-size:20px; margin-bottom:8px">Bids</h2>
+        <ol class="history" id="hist"></ol>
+      </div>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { loadStatus, loadHistory, watchBids, eur, el, safeImg, countdown, placeBid, quickChecks, rememberMe } from "./app.js";
+
+const id = Number(new URLSearchParams(location.search).get("id"));
+const $ = (s) => document.getElementById(s);
+let art = null;
+
+function setErr(field, msg) {
+  const e = $(`e-${field}`); if (e) e.textContent = msg || "";
+  const i = $(field); if (i) i.setAttribute("aria-invalid", msg ? "true" : "false");
+}
+
+async function refresh(flash) {
+  const [rows, hist] = await Promise.all([loadStatus(id), loadHistory(id)]);
+  if (!rows.length) { $("loadErr").textContent = "This artwork isn't in the auction."; return; }
+  const first = !art;
+  art = rows[0];
+  $("main").hidden = false;
+  document.title = `${art.title} – ${art.artist}`;
+  if (first) {
+    const img = safeImg(art.image_url);
+    $("media").replaceChildren(img ? el("img", { src: img, alt: `${art.title} by ${art.artist}` }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }));
+    $("lot").textContent = `Lot ${art.id}`;
+    $("t").textContent = art.title;
+    $("by").textContent = [art.artist, art.medium, art.size].filter(Boolean).join(" · ");
+    $("desc").textContent = art.description || "";
+  }
+  $("cur").textContent = art.top_amount ? eur(art.top_amount) : "No bids yet";
+  $("leader").textContent = art.top_name ? `by ${art.top_name}` : `Starting bid ${eur(art.min_bid)}`;
+  $("nextMin").textContent = `Minimum next bid: ${eur(art.next_min)}`;
+  if (flash) $("cur").parentElement.classList.remove("flash"), void $("cur").offsetWidth, $("cur").parentElement.classList.add("flash");
+
+  const amount = $("amount");
+  amount.min = art.next_min; amount.step = art.step;
+  if (!amount.value || Number(amount.value) < Number(art.next_min)) amount.value = art.next_min;
+  $("quick").replaceChildren(...[0, 1, 4].map((k) => {
+    const v = Number(art.next_min) + k * Number(art.step);
+    return el("button", { type: "button", class: "ghost", text: eur(v), onclick: () => { amount.value = v; setErr("amount", ""); } });
+  }));
+
+  $("hist").replaceChildren(...(hist.length ? hist.map((b) =>
+    el("li", {}, el("span", { text: b.display_name }), el("span", {},
+      el("strong", { text: eur(b.amount) }), " ",
+      el("span", { class: "muted small", text: new Date(b.created_at).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) })))
+  ) : [el("li", { class: "muted", text: "No bids yet. Be the first!" })]));
+}
+
+// Prefill remembered details.
+const saved = rememberMe.load();
+for (const k of ["name", "display_name", "email", "phone"]) if (saved[k]) $(k).value = saved[k];
+if (saved.name) $("consent").checked = true;
+
+$("f").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("result").textContent = ""; $("result").classList.remove("bad");
+  const v = { name: $("name").value, email: $("email").value, phone: $("phone").value };
+  let bad = false;
+  for (const [k, check] of Object.entries(quickChecks)) { const m = check(v[k]); setErr(k, m); bad ||= !!m; }
+  const amount = Number($("amount").value);
+  if (!(amount >= Number(art.next_min))) { setErr("amount", `The minimum bid is ${eur(art.next_min)}.`); bad = true; } else setErr("amount", "");
+  if (!$("consent").checked) { setErr("consent", "Please tick this box to bid."); bad = true; } else setErr("consent", "");
+  if (bad) return;
+  // Fat-finger guard
+  if (amount > Number(art.next_min) * 3 && amount - Number(art.next_min) >= 100 &&
+      !confirm(`You're bidding ${eur(amount)}. The minimum is ${eur(art.next_min)}. Continue?`)) return;
+
+  $("go").disabled = true; $("go").textContent = "Placing bid…";
+  try {
+    const r = await placeBid({
+      artwork_id: id, amount, name: v.name, display_name: $("display_name").value,
+      email: v.email, phone: v.phone, consent: true, website: $("website").value,
+    });
+    if (r.ok) {
+      $("result").textContent = `You're the highest bidder with ${eur(r.amount)}. We'll text you if someone outbids you.`;
+      if ($("remember").checked) rememberMe.save({ name: v.name, display_name: $("display_name").value, email: v.email, phone: v.phone });
+      else rememberMe.clear();
+      $("amount").value = "";
+      await refresh(true);
+    } else if (r.errors) {
+      for (const [k, m] of Object.entries(r.errors)) setErr(k, m);
+      if (r.errors.form || r.errors.artwork_id) { $("result").textContent = r.errors.form || r.errors.artwork_id; $("result").classList.add("bad"); }
+      const first = Object.keys(r.errors).find((k) => $(k)); if (first) $(first).focus();
+    } else {
+      $("result").textContent = r.message || "Something went wrong. Please try again.";
+      $("result").classList.add("bad");
+      if (r.code === "too_low") { $("amount").value = ""; await refresh(true); }
+    }
+  } catch {
+    $("result").textContent = "No connection. Check your internet and try again.";
+    $("result").classList.add("bad");
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Place bid";
+  }
+});
+
+function tick() {
+  if (!art) return;
+  const c = countdown(art.closes_at);
+  $("clock").textContent = c.text; $("clock").classList.toggle("urgent", !!c.urgent);
+  $("go").disabled = c.closed; if (c.closed) $("go").textContent = "Bidding closed";
+}
+setInterval(tick, 1000);
+
+if (!Number.isInteger(id) || id < 1) $("loadErr").textContent = "No artwork selected.";
+else {
+  try { await refresh(); tick(); } catch { $("loadErr").textContent = "Couldn't load this artwork. Check your connection and reload."; }
+  watchBids((changed) => { if (changed == null || changed === id) refresh(changed === id).catch(() => {}); });
+}
+</script>
+</body>
+</html>

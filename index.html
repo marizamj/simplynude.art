@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<title>simply nude project</title>
+<meta name="description" content="a photographic report shared with a simple introduction and a photo gallery">
+<link rel="canonical" href="https://simplynude.art/">
+<meta property="og:url" content="https://simplynude.art/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="simply nude project">
+<meta property="og:description" content="a photographic report shared with a simple introduction and a photo gallery">
+<meta property="og:image" content="https://simplynude.art/assets/og.png">
+<link rel="icon" href="/assets/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Jost stands in for Tilda Sans; scripts/fetch-tilda-assets.sh can download Tilda Sans (SIL OFL) into assets/fonts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;600;700&display=swap">
+<link rel="stylesheet" href="/assets/fonts/tildasans.css" onerror="this.remove()">
+<style>
+  :root { --sans: "TildaSans", "Tilda Sans", Jost, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: var(--sans); color: #000; background: #fff; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+
+  /* Cover */
+  .cover {
+    position: relative; min-height: 100vh; min-height: 100svh;
+    background: url("/assets/cover.jpg") center / cover no-repeat,
+      url("https://static.tildacdn.com/tild3266-6562-4432-b137-363338633436/DSC_2223-Edit.jpg") center / cover no-repeat, #2a2a2e; /* Tilda copy is the fallback until scripts/fetch-tilda-assets.sh has run */
+    color: #fff; text-align: center;
+  }
+  .cover::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.3), rgba(3,3,26,.3)); }
+  .cover__inner { position: relative; min-height: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px 80px; }
+  .cover__year { font-size: 12px; font-weight: 600; letter-spacing: 2.5px; margin-bottom: 32px; }
+  .cover h1 { margin: 0; font-size: 44px; line-height: 1.23; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  .cover__tagline { position: absolute; left: 0; right: 0; bottom: 30px; font-size: 12px; font-weight: 300; line-height: 1.55; }
+
+  /* Intro + author */
+  .intro { max-width: 960px; margin: 0 auto; padding: 60px 20px 40px; display: flex; gap: 40px; align-items: flex-start; }
+  .intro__text { flex: 1 1 620px; max-width: 620px; margin-left: 80px; font-size: 18px; font-weight: 300; line-height: 1.55; }
+  .intro__text p { margin: 0; }
+  .author { flex: 0 0 140px; text-align: center; }
+  .author img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 14px; }
+  .author__name { font-size: 15px; font-weight: 700; line-height: 20px; }
+  .author__role { font-size: 11px; font-weight: 300; line-height: 16px; }
+
+  /* Instagram */
+  .insta { text-align: center; padding: 60px 20px 75px; }
+  .insta p { margin: 0 0 15px; font-size: 18px; font-weight: 300; line-height: 1.55; color: #c6c6c6; }
+  .insta a { display: inline-block; width: 48px; height: 48px; border-radius: 50%; background: #c6c6c6; transition: background .2s; }
+  .insta a:hover { background: #a8a8a8; }
+  .insta svg { width: 48px; height: 48px; display: block; }
+
+  /* Footer */
+  footer { background: #0d0d0d; color: #c6c6c6; text-align: center; padding: 75px 20px; font-size: 14px; font-weight: 300; line-height: 1.55; }
+  footer p { margin: 0; }
+
+  @media (max-width: 960px) {
+    .intro { flex-direction: column-reverse; align-items: center; padding-top: 60px; }
+    .intro__text { margin-left: 0; }
+  }
+  @media (max-width: 640px) {
+    .cover h1 { font-size: 30px; }
+    .intro__text { font-size: 16px; }
+    .insta p { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<section class="cover" aria-label="simply nude">
+  <div class="cover__inner">
+    <div class="cover__year">2026</div>
+    <h1>simply nude</h1>
+  </div>
+  <div class="cover__tagline">a project that helps me to live</div>
+</section>
+
+<section class="intro">
+  <div class="intro__text">
+    <p>I started taking pictures of myself absolutely naked, without any make-up and masks when I faced suicidality episode that was triggered by CPTSD. <br>Taking pictures helped me to go through pain and emotions. It was something I used instead of harming myself.<br>Being in front of the camera naked has been vulnerable and scary. But I did it because I felt that nothing mattered anymore. I wanted to see me raw.<br>I started with self-portraits and then, when I was posting my works, I got response from others who wanted to be photographed. This is how the project evolved.</p>
+  </div>
+  <div class="author">
+    <img src="/assets/nadia.jpg" alt="Nadia" width="80" height="80" loading="lazy" onerror="this.onerror=null;this.src='https://static.tildacdn.com/tild3336-3830-4234-b033-323732393834/DSC_2356-2.jpg'">
+    <div class="author__name">Nadia</div>
+    <div class="author__role">Author</div>
+  </div>
+</section>
+
+<section class="insta">
+  <p>Check out Instagram to see last works</p>
+  <a href="https://www.instagram.com/simplynudeproject/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+    <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2">
+      <rect x="13" y="13" width="22" height="22" rx="6.5"/>
+      <circle cx="24" cy="24" r="5.4"/>
+      <circle cx="30.4" cy="17.6" r="1.1" fill="#fff" stroke="none"/>
+    </svg>
+  </a>
+</section>
+
+<footer>
+  <p>I'll keep creating until I exist.</p>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "nadia-auction",
+  "version": "1.0.0",
+  "description": "Silent auction for the benefit party",
+  "scripts": {
+    "test": "./tests/run_all.sh",
+    "test:e2e": "./tests/run_e2e.sh"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "postgres": "^3.4.9",
+    "deno": "^2",
+    "libphonenumber-js": "^1"
+  },
+  "private": true
+}

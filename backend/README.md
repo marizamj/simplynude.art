@@ -1,0 +1,100 @@
+# Silent auction (backend)
+
+This folder holds the database, the bid function and the tests. The pages themselves live in `fundraiser/auction/`.
+
+A small silent-auction site for the benefit party: a catalogue, one page per artwork with a live highest bid and a bid form, and a leaderboard for a screen at the venue. Every bid is kept, so if a winner disappears you go to the next person on the list.
+
+```
+fundraiser/auction/       (at the repo root) static site, served at simplynude.art/fundraiser/auction/
+  index.html              catalogue
+  art.html?id=N           artwork page + bid form   ← QR codes point here
+  screen.html             venue leaderboard (dark, 1080p)
+  config.js               ← put your Supabase URL + anon key here
+  vendor/supabase.js      supabase-js, vendored so the site needs no CDN
+backend/supabase/
+  migrations/…_auction.sql   tables, row-level security, place_bid(), views
+  functions/place-bid/       the only way to bid: validates, calls place_bid, sends outbid email + SMS
+  functions/_shared/         validation (email/phone/name) and notifications (Resend, Twilio)
+  seed_example.sql           settings + artwork rows to copy from
+backend/tests/            DB, concurrency, unit, integration and browser tests
+```
+
+## How it works
+
+- **Bids only go through the edge function.** The browser can read artworks and bids (display name + amount), nothing else. Contact details sit in `bidders`, which the public key can't read.
+- **`place_bid` locks the artwork row**, so two simultaneous bids can't both win. It checks the minimum (`current + step`, or `min_bid`), opening/closing times, a max-bid cap, and allows 5 bids per person per minute.
+- **Input checks (server side):**
+  - email: format, the domain must exist (MX or A record), common typos get a "Did you mean …gmail.com?", and disposable inboxes are refused
+  - phone: parsed with libphonenumber; Dutch numbers work in any format (06…, +31…, 0031…), foreign numbers need their country code; it must be a mobile number, stored as +316…
+  - name: letters only, at least 2, and keyboard mashes like "asdf" or "aaaa" are refused
+  - plus a consent checkbox and a hidden honeypot field against bots
+- **Outbid alerts** go to the previous top bidder by email and SMS, after the response is sent, so a slow provider never slows down a bid. SMS has a 10-minute cooldown per person per artwork and quiet hours (23:00–09:00 Amsterdam). Every send is logged in `notifications`.
+- **Live updates:** pages subscribe to new bids over Supabase Realtime, and poll every 10–15 s as a fallback.
+
+## Deploy (about 30–45 minutes)
+
+1. **Supabase project:** create one at supabase.com (region: Frankfurt or another EU region).
+2. **Database:** paste `supabase/migrations/20261126000000_auction.sql` into the SQL editor and run it. Then edit and run `seed_example.sql`.
+   - Check *Database → Publications → supabase_realtime*: `bids` should be ticked. The migration does this if the publication exists.
+3. **Images:** create a **public** Storage bucket `art` and upload one image per work (about 1600 px on the long side). Put each public URL in `artworks.image_url`.
+4. **Email (Resend):** create an account, add your domain and set its DNS records (SPF/DKIM), then create an API key.
+5. **SMS (Twilio):** create an account and either buy a number or use an alphanumeric sender like `NadiaArt`. Check Twilio's Netherlands guidelines for sender rules. A trial account can only text verified numbers, so upgrade before the event. Budget roughly €0.08–0.10 per SMS.
+6. **Edge function:**
+   ```bash
+   npm i -g supabase
+   supabase login
+   supabase link --project-ref YOUR_REF
+   supabase secrets set SITE_URL=https://simplynude.art/fundraiser/auction \
+     AUCTION_TITLE="Nadia's benefit auction" ALLOWED_ORIGIN=https://simplynude.art/fundraiser/auction \
+     RESEND_API_KEY=re_… EMAIL_FROM="Nadia's auction <auction@simplynude.art>" \
+     TWILIO_ACCOUNT_SID=AC… TWILIO_AUTH_TOKEN=… TWILIO_FROM=NadiaArt
+   supabase functions deploy place-bid
+   ```
+   Optional settings: `SMS_QUIET_START` and `SMS_QUIET_END` (hours, default 23 and 9; set them equal to turn quiet hours off) and `SMS_COOLDOWN_MINUTES` (default 10). If you leave out the email or SMS keys, that channel is skipped, and the logs show `skipped`.
+7. **Site:** put the URL and anon/publishable key in `fundraiser/auction/config.js` and push. GitHub Pages publishes it with the rest of the site (see the README at the repo root).
+8. **QR cards:** one per work, linking to `https://simplynude.art/fundraiser/auction/art.html?id=N`. Print the lot number large next to the QR.
+
+**Do a dress rehearsal before the night:**
+- Bid from two phones and check that the outbid email and SMS arrive.
+- Leave `screen.html` running for an hour.
+
+## On the night
+
+- **Closing:** set the closing time in `settings.closes_at`. To close one lot early, use `artworks.closes_at`. The countdown turns orange in the last 10 minutes.
+- **Big bids:** a bid above `max_bid` is refused online. Handle it in person.
+- **Winners and backups:** run this in the SQL editor:
+  ```sql
+  select artwork_id, title, rank, amount, name, email, phone
+  from backup_list order by artwork_id, rank;
+  ```
+  Rank 1 is the winner, rank 2 is the first backup, and so on. There's one row per person, at their highest bid. Export it as CSV from the results panel.
+- **Afterwards:** once every work is paid and picked up, run `select erase_contacts();`. It wipes names, emails and phones and keeps the amounts. The bid form promises this.
+
+## Raspberry Pi
+
+Hosting the site on the Pi won't make it faster for bidders. Supabase and the static host are already served close to Amsterdam. A Pi on your home connection adds a single point of failure: power, Wi-Fi, an SD card, or a tunnel to keep alive during the party.
+
+The Pi is a good **screen driver** for the venue, though. Run Chromium in kiosk mode on `screen.html`, connected by HDMI to a TV or projector:
+
+```bash
+# Raspberry Pi OS (Bookworm, desktop). Autostart on login:
+mkdir -p ~/.config/autostart
+cat > ~/.config/autostart/auction.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Auction screen
+Exec=chromium-browser --kiosk --noerrdialogs --disable-infobars --incognito https://simplynude.art/fundraiser/auction/screen.html
+EOF
+# Optional: stop the screen from blanking
+sudo raspi-config nonint do_blanking 1
+```
+
+## Tests
+
+```bash
+npm install                 # test deps (postgres client, supabase-js types)
+./tests/run_all.sh          # DB rules, 30-way concurrency, validation, notifications, integration
+./tests/run_e2e.sh          # real browser against the real handler + Postgres (needs Playwright + Chrome)
+```
+
+The tests need a local Postgres 15+ (they create the `anon`, `authenticated` and `service_role` roles the way Supabase does) and Deno (`npx deno`). Email and SMS providers are faked in tests. Nothing is sent.

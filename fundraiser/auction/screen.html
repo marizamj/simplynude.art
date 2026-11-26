@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auction – live</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/supabase.js"></script>
+<style>
+  .wrap { max-width: none; padding: 32px 48px; }
+  header.top h1 { font-size: 48px; }
+  #clock { font-size: 28px; padding: 8px 20px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { flex-direction: row; }
+  .card img, .ph { width: 120px; aspect-ratio: 1; flex: none; }
+  .card .body { padding: 12px 16px; }
+  .qr { font-size: 22px; }
+</style>
+</head>
+<body class="screen">
+<div class="wrap">
+  <header class="top">
+    <h1 id="title">Live auction</h1>
+    <span class="qr muted" id="hint"></span>
+    <span id="clock" class="pill"></span>
+  </header>
+  <div id="grid" class="grid"></div>
+</div>
+<script type="module">
+import { loadStatus, watchBids, eur, el, safeImg, countdown } from "./app.js";
+import { AUCTION_TITLE } from "./config.js";
+document.getElementById("title").textContent = AUCTION_TITLE;
+document.getElementById("hint").textContent = `Bid at ${location.host}${location.pathname.replace(/screen\.html$/, "")}`;
+let closesAt = null;
+async function refresh(changed) {
+  try {
+    const rows = await loadStatus();
+    closesAt = rows[0]?.closes_at;
+    document.getElementById("grid").replaceChildren(...rows.map((a) => {
+      const img = safeImg(a.image_url);
+      const c = el("div", { class: "card" },
+        img ? el("img", { src: img, alt: "" }) : el("div", { class: "ph" }),
+        el("div", { class: "body" },
+          el("span", { class: "lot", text: `Lot ${a.id} · ${a.artist}` }),
+          el("strong", { text: a.title }),
+          el("span", { class: "price", text: a.top_amount ? eur(a.top_amount) : eur(a.min_bid) }),
+          el("span", { class: "muted", text: a.top_name ? a.top_name : "Starting bid" })));
+      if (changed === a.id) c.classList.add("flash");
+      return c;
+    }));
+  } catch { /* keep the last good screen */ }
+}
+function tick() {
+  if (!closesAt) return;
+  const c = countdown(closesAt);
+  const k = document.getElementById("clock"); k.textContent = c.text; k.classList.toggle("urgent", !!c.urgent);
+}
+setInterval(tick, 1000);
+await refresh(); tick();
+watchBids((id) => refresh(id), 10000);
+</script>
+</body>
+</html>

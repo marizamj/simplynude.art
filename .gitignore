@@ -1,0 +1,4 @@
+node_modules/
+backend/tests/screenshots/
+.env
+.DS_Store

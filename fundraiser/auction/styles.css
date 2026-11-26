@@ -1,0 +1,55 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap");
+:root { --ink:#1E1B2E; --ink2:#3D3852; --mute:#5A5570; --line:#DCD8E4; --bg:#F2F0F5; --card:#fff; --accent:#1F5C5A; --accent-ink:#fff; --warn:#9A3B1E; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Inter, system-ui, sans-serif; }
+a { color: var(--accent); }
+h1, h2 { font-family: Fraunces, Georgia, serif; font-weight:600; line-height:1.1; margin:0; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px; }
+header.top { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:baseline; padding-bottom:16px; border-bottom:1px solid var(--line); margin-bottom:24px; }
+header.top h1 { font-size: 32px; }
+.muted { color: var(--mute); }
+.grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+@media (max-width: 560px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .card .body { padding: 10px 12px 12px; } .price { font-size: 17px; } }
+.card { background:var(--card); border-radius:8px; overflow:hidden; text-decoration:none; color:inherit; display:flex; flex-direction:column; border:1px solid var(--line); }
+.card img, .ph { width:100%; aspect-ratio: 4/5; object-fit:cover; background:var(--line); display:block; }
+.card .body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:4px; }
+.lot { font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+.price { font-size:20px; font-weight:600; }
+.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background:#FFE8A3; } 100% { background:transparent; } }
+.art { display:flex; flex-wrap:wrap; gap:32px; }
+.art > .media { flex: 1 1 380px; min-width:0; }
+.art > .media img { width:100%; border-radius:8px; display:block; }
+.art > .side { flex: 1 1 360px; min-width:0; display:flex; flex-direction:column; gap:20px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:20px; }
+.big { font-size:40px; font-weight:600; font-family: Fraunces, Georgia, serif; }
+.pill { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--line); font-size:14px; }
+.pill.urgent { background:#FCE5CD; color:var(--warn); font-weight:600; }
+form { display:flex; flex-direction:column; gap:14px; }
+label { display:flex; flex-direction:column; gap:6px; font-weight:500; font-size:15px; }
+label.check { flex-direction:row; align-items:flex-start; gap:10px; font-weight:400; }
+input[type=text], input[type=email], input[type=tel], input[type=number] { font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:6px; background:#fff; min-height:48px; }
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+input[aria-invalid=true] { border-color: var(--warn); }
+.err { color: var(--warn); font-size:14px; font-weight:500; min-height: 0; }
+.err:empty { display:none; }
+.row { display:flex; gap:8px; flex-wrap:wrap; }
+button, .btn { font:inherit; font-weight:600; min-height:48px; padding:0 22px; border-radius:999px; border:0; background:var(--accent); color:var(--accent-ink); cursor:pointer; }
+button.ghost { background:transparent; color:var(--ink); border:1.5px solid var(--line); }
+button:disabled { opacity:.5; cursor:default; }
+.hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+.notice { padding:14px 16px; border-radius:8px; background:#DCEFEA; color:#163F3E; font-weight:500; }
+.notice.bad { background:#FCE5CD; color:var(--warn); }
+.notice:empty { display:none; }
+ol.history { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:6px; }
+ol.history li { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding:6px 0; }
+.small { font-size:13px; }
+/* Venue screen */
+body.screen { background:#14121F; color:#F2F0F5; }
+body.screen .muted { color:#A9A4BA; }
+body.screen .card { background:#1E1B2E; border-color:#2E2A40; }
+body.screen .price { font-size: 28px; }
+body.screen .pill { background:#2E2A40; color:#F2F0F5; }
+body.screen .pill.urgent { background:#9A3B1E; color:#fff; }
+body.screen .flash { animation: flashdark 2.5s ease-out; }
+@keyframes flashdark { 0% { background:#3B6E6B; } 100% { background:#1E1B2E; } }

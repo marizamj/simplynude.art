@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art auction</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/supabase.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="title">Art auction</h1>
+    <span id="clock" class="pill"></span>
+  </header>
+  <p id="intro" class="muted">Every euro goes to Nadia's treatment. Tap a work to see it and place a bid.</p>
+  <p id="status" class="notice bad" role="status"></p>
+  <div id="grid" class="grid" aria-live="polite"></div>
+</div>
+<script type="module">
+import { loadStatus, watchBids, eur, el, safeImg, countdown } from "./app.js";
+import { AUCTION_TITLE, FUNDRAISER_URL } from "./config.js";
+
+document.getElementById("title").textContent = AUCTION_TITLE;
+document.title = AUCTION_TITLE;
+if (FUNDRAISER_URL.startsWith("https://")) document.getElementById("intro").append(" ", el("a", { href: FUNDRAISER_URL, text: "About the fundraiser" }));
+
+const grid = document.getElementById("grid");
+const cards = new Map();
+let closesAt = null;
+
+function card(a) {
+  const img = safeImg(a.image_url);
+  return el("a", { class: "card", href: `art.html?id=${a.id}` },
+    img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
+    el("div", { class: "body" },
+      el("span", { class: "lot", text: `Lot ${a.id}` }),
+      el("strong", { text: a.title }),
+      el("span", { class: "muted", text: a.artist }),
+      el("span", { class: "price", text: a.top_amount ? eur(a.top_amount) : `Starts at ${eur(a.min_bid)}` }),
+      el("span", { class: "muted small", text: a.bid_count ? `${a.bid_count} bid${a.bid_count == 1 ? "" : "s"}` : "No bids yet" }),
+    ));
+}
+
+async function refresh(changedId) {
+  try {
+    const rows = await loadStatus();
+    document.getElementById("status").textContent = "";
+    if (!rows.length) { grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." })); return; }
+    closesAt = rows[0].closes_at;
+    const next = rows.map((a) => {
+      const c = card(a);
+      if (changedId === a.id) c.classList.add("flash");
+      cards.set(a.id, c);
+      return c;
+    });
+    grid.replaceChildren(...next);
+  } catch (e) {
+    document.getElementById("status").textContent = "Couldn't load the auction. Retrying…";
+  }
+}
+
+function tick() {
+  if (!closesAt) return;
+  const c = countdown(closesAt);
+  const clock = document.getElementById("clock");
+  clock.textContent = c.text;
+  clock.classList.toggle("urgent", !!c.urgent);
+}
+setInterval(tick, 1000);
+
+await refresh(); tick();
+watchBids((id) => refresh(id));
+</script>
+</body>
+</html>
