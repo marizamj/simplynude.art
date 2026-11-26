@@ -1,5 +1,5 @@
 import { assertEquals, assert } from "./assert.ts";
-import { buildEmail, buildSms, inQuietHours, sendEmail, sendSms, type NotifyConfig } from "../supabase/functions/_shared/notify.ts";
+import { buildEmail, buildSms, inQuietHours, sendEmail, sendSms, type NotifyConfig } from "../supabase/functions/place-bid/lib/notify.ts";
 
 const cfg: NotifyConfig = {
   siteUrl: "https://auction.example.org/", auctionTitle: "Nadia's benefit auction",

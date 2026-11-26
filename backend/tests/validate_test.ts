@@ -1,5 +1,5 @@
 import { assertEquals, assert } from "./assert.ts";
-import { validateBid, validateEmail, validateName, validatePhone, validateAmount, validateDisplayName, type DomainChecker } from "../supabase/functions/_shared/validate.ts";
+import { validateBid, validateEmail, validateName, validatePhone, validateAmount, validateDisplayName, type DomainChecker } from "../supabase/functions/place-bid/lib/validate.ts";
 
 // Fake DNS: only these domains exist.
 const KNOWN = new Set(["gmail.com", "example.nl", "hotmail.nl", "xs4all.nl", "posteo.de"]);

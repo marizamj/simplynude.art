@@ -3,7 +3,7 @@
 import postgres from "npm:postgres@3";
 import { assert, assertEquals } from "./assert.ts";
 import { createHandler, type PlaceBidResult } from "../supabase/functions/place-bid/core.ts";
-import type { DomainChecker } from "../supabase/functions/_shared/validate.ts";
+import type { DomainChecker } from "../supabase/functions/place-bid/lib/validate.ts";
 
 const sql = postgres(Deno.env.get("TEST_DB_URL") ?? "postgres://postgres:test@127.0.0.1:5432/auction_test", { onnotice: () => {} });
 const dns: DomainChecker = async (d) => (["example.nl", "gmail.com"].includes(d) ? "exists" : "missing");

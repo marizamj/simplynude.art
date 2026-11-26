@@ -240,7 +240,8 @@ grant execute on function public.place_bid(integer, numeric, text, text, text, t
 create or replace function public.erase_contacts() returns void
 language sql security definer set search_path = public as $$
   update public.bidders
-     set email = 'erased-' || id || '@invalid.invalid', phone = '+10000000', name = 'erased', updated_at = now();
+     set email = 'erased-' || id || '@invalid.invalid', phone = '+10000000', name = 'erased', updated_at = now()
+   where true;  -- explicit: Supabase can refuse UPDATE without WHERE
 $$;
 revoke all on function public.erase_contacts() from public, anon, authenticated;
 

@@ -5,8 +5,8 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createHandler, type PlaceBidResult } from "./core.ts";
-import { dnsDomainChecker } from "../_shared/validate.ts";
-import { configFromEnv } from "../_shared/notify.ts";
+import { dnsDomainChecker } from "./lib/validate.ts";
+import { configFromEnv } from "./lib/notify.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },

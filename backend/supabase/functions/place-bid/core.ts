@@ -1,6 +1,6 @@
 // The bid handler, with every outside dependency injected so it can be tested end to end.
-import { type DomainChecker, validateBid } from "../_shared/validate.ts";
-import { buildEmail, buildSms, type NotifyConfig, type Outbid, sendEmail, sendSms, type SendResult } from "../_shared/notify.ts";
+import { type DomainChecker, validateBid } from "./lib/validate.ts";
+import { buildEmail, buildSms, type NotifyConfig, type Outbid, sendEmail, sendSms, type SendResult } from "./lib/notify.ts";
 
 export type PlaceBidResult =
   | { ok: true; bid_id: number; amount: number; next_min: number; artwork_title: string; outbid: Outbid | null }

@@ -32,7 +32,7 @@ const esc = (s: string) =>
 
 /** GSM-7 friendly: plain quotes and ASCII so one SMS stays one segment (160 chars). */
 const gsm = (s: string) =>
-  s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+  s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
     .replace(/[–—]/g, "-").replace(/[^\x20-\x7E]/g, "");
 
 export function artUrl(cfg: NotifyConfig, artworkId: number) {
@@ -115,8 +115,8 @@ export async function sendSms(cfg: NotifyConfig, to: string, body: string, f = f
 export function configFromEnv(get: (k: string) => string | undefined): NotifyConfig {
   const num = (k: string) => (get(k) !== undefined && get(k) !== "" ? Number(get(k)) : undefined);
   return {
-    siteUrl: get("SITE_URL") ?? "",
-    auctionTitle: get("AUCTION_TITLE") ?? "the auction",
+    siteUrl: get("SITE_URL") || "https://marizamj.github.io/simplynude.art/fundraiser/auction",
+    auctionTitle: get("AUCTION_TITLE") || "Nadia's benefit auction",
     resendKey: get("RESEND_API_KEY"),
     emailFrom: get("EMAIL_FROM"),
     twilioSid: get("TWILIO_ACCOUNT_SID"),

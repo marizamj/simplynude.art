@@ -14,7 +14,7 @@ fundraiser/auction/       (at the repo root) static site, served at simplynude.a
 backend/supabase/
   migrations/…_auction.sql   tables, row-level security, place_bid(), views
   functions/place-bid/       the only way to bid: validates, calls place_bid, sends outbid email + SMS
-  functions/_shared/         validation (email/phone/name) and notifications (Resend, Twilio)
+  functions/place-bid/lib/  validation (email/phone/name) and notifications (Resend, Twilio)
   seed_example.sql           settings + artwork rows to copy from
 backend/tests/            DB, concurrency, unit, integration and browser tests
 ```
