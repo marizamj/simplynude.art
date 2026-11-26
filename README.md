@@ -10,7 +10,7 @@ Nadia's site, moved off Tilda into plain HTML.
 
 ```
 index.html                 landing page
-assets/                    images and fonts for the landing page (see "Before Tilda ends")
+assets/                    landing page images and the Tilda Sans font
 fundraiser/index.html      fundraiser page
 fundraiser/img/            photos of Nadia
 fundraiser/auction/        auction pages (static); set Supabase keys in config.js
@@ -22,16 +22,9 @@ CNAME.later                custom domain file, for when the site moves to simply
 
 No build step. To preview locally, run `python3 -m http.server 8000` and open http://localhost:8000.
 
-## Before Tilda ends: copy the images
+## Images and font
 
-Until you do this, the landing page loads its cover photo and Nadia's portrait from Tilda's CDN, so it keeps working in the meantime. Run this once on your Mac, **while the Tilda site is still live**:
-
-```bash
-./scripts/fetch-tilda-assets.sh
-git add assets && git commit -m "Self-host landing page images and font" && git push
-```
-
-It downloads the cover photo, the author photo, the favicon and the share image into `assets/`. It also tries to fetch Tilda Sans, the font the old page used, which is open source. If the font isn't available, the page uses Jost, which looks very close.
+The cover photo, Nadia's portrait, the favicon and the Tilda Sans font (SIL Open Font License) are copied into `assets/`, so nothing loads from Tilda any more. They were fetched by the **Fetch Tilda assets** workflow (`scripts/fetch-tilda-assets.sh`). The layout reproduces the Tilda page's sizes and spacing at every breakpoint: 1200+, 960–1199, under 960, and under 640.
 
 ## Hosting
 
