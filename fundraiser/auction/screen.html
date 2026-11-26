@@ -31,11 +31,11 @@ import { loadStatus, watchBids, eur, el, safeImg, countdown } from "./app.js";
 import { AUCTION_TITLE } from "./config.js";
 document.getElementById("title").textContent = AUCTION_TITLE;
 document.getElementById("hint").textContent = `Bid at ${location.host}${location.pathname.replace(/screen\.html$/, "")}`;
-let closesAt = null;
+let closesAt = null, opensAt = null;
 async function refresh(changed) {
   try {
     const rows = await loadStatus();
-    closesAt = rows[0]?.closes_at;
+    closesAt = rows[0]?.closes_at; opensAt = rows[0]?.opens_at;
     document.getElementById("grid").replaceChildren(...rows.map((a) => {
       const img = safeImg(a.image_url);
       const c = el("div", { class: "card" },
@@ -52,7 +52,7 @@ async function refresh(changed) {
 }
 function tick() {
   if (!closesAt) return;
-  const c = countdown(closesAt);
+  const c = countdown(closesAt, Date.now(), opensAt);
   const k = document.getElementById("clock"); k.textContent = c.text; k.classList.toggle("urgent", !!c.urgent);
 }
 setInterval(tick, 1000);

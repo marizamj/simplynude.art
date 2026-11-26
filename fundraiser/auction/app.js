@@ -51,7 +51,12 @@ export function watchBids(onChange, pollMs = 15000) {
   return () => { clearInterval(t); sb.removeChannel(ch); };
 }
 
-export function countdown(closesAt, now = Date.now()) {
+const opensFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+
+export function countdown(closesAt, now = Date.now(), opensAt = null) {
+  if (opensAt && new Date(opensAt).getTime() > now) {
+    return { closed: true, notOpen: true, text: `Bidding opens ${opensFmt.format(new Date(opensAt))}` };
+  }
   const ms = new Date(closesAt).getTime() - now;
   if (ms <= 0) return { closed: true, text: "Bidding closed" };
   const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600),

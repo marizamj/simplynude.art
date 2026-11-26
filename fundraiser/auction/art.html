@@ -170,9 +170,9 @@ $("f").addEventListener("submit", async (ev) => {
 
 function tick() {
   if (!art) return;
-  const c = countdown(art.closes_at);
+  const c = countdown(art.closes_at, Date.now(), art.opens_at);
   $("clock").textContent = c.text; $("clock").classList.toggle("urgent", !!c.urgent);
-  $("go").disabled = c.closed; if (c.closed) $("go").textContent = "Bidding closed";
+  $("go").disabled = c.closed; if (c.closed) $("go").textContent = c.notOpen ? c.text : "Bidding closed";
 }
 setInterval(tick, 1000);
 

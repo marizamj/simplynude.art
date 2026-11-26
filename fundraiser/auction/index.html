@@ -27,7 +27,7 @@ if (FUNDRAISER_URL) document.getElementById("intro").append(" ", el("a", { href:
 
 const grid = document.getElementById("grid");
 const cards = new Map();
-let closesAt = null;
+let closesAt = null, opensAt = null;
 
 function card(a) {
   const img = safeImg(a.image_url);
@@ -47,7 +47,7 @@ async function refresh(changedId) {
     const rows = await loadStatus();
     document.getElementById("status").textContent = "";
     if (!rows.length) { grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." })); return; }
-    closesAt = rows[0].closes_at;
+    closesAt = rows[0].closes_at; opensAt = rows[0].opens_at;
     const next = rows.map((a) => {
       const c = card(a);
       if (changedId === a.id) c.classList.add("flash");
@@ -62,7 +62,7 @@ async function refresh(changedId) {
 
 function tick() {
   if (!closesAt) return;
-  const c = countdown(closesAt);
+  const c = countdown(closesAt, Date.now(), opensAt);
   const clock = document.getElementById("clock");
   clock.textContent = c.text;
   clock.classList.toggle("urgent", !!c.urgent);
