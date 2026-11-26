@@ -48,12 +48,13 @@
             <input id="display_name" name="display_name" type="text" maxlength="40" autocomplete="nickname">
             <span class="err" id="e-display_name"></span>
           </label>
-          <label>Email
-            <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required>
+          <p class="muted small" style="margin: 4px 0 -4px">How can we reach you? Fill in an email, a mobile number, or both.</p>
+          <label>Email <span class="muted small">We email you if someone outbids you.</span>
+            <input id="email" name="email" type="email" autocomplete="email" inputmode="email">
             <span class="err" id="e-email"></span>
           </label>
           <label>Mobile number <span class="muted small">We text you if someone outbids you.</span>
-            <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="06 1234 5678">
+            <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="06 1234 5678">
             <span class="err" id="e-phone"></span>
           </label>
           <div class="hp" aria-hidden="true"><label>Website <input id="website" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -130,7 +131,8 @@ $("f").addEventListener("submit", async (ev) => {
   $("result").textContent = ""; $("result").classList.remove("bad");
   const v = { name: $("name").value, email: $("email").value, phone: $("phone").value };
   let bad = false;
-  for (const [k, check] of Object.entries(quickChecks)) { const m = check(v[k]); setErr(k, m); bad ||= !!m; }
+  const qc = quickChecks(v);
+  for (const k of ["name", "email", "phone"]) { setErr(k, qc[k]); bad ||= !!qc[k]; }
   const amount = Number($("amount").value);
   if (!(amount >= Number(art.next_min))) { setErr("amount", `The minimum bid is ${eur(art.next_min)}.`); bad = true; } else setErr("amount", "");
   if (!$("consent").checked) { setErr("consent", "Please tick this box to bid."); bad = true; } else setErr("consent", "");
@@ -146,7 +148,7 @@ $("f").addEventListener("submit", async (ev) => {
       email: v.email, phone: v.phone, consent: true, website: $("website").value,
     });
     if (r.ok) {
-      $("result").textContent = `You're the highest bidder with ${eur(r.amount)}. We'll text you if someone outbids you.`;
+      $("result").textContent = `You're the highest bidder with ${eur(r.amount)}. We'll let you know if someone outbids you.`;
       if ($("remember").checked) rememberMe.save({ name: v.name, display_name: $("display_name").value, email: v.email, phone: v.phone });
       else rememberMe.clear();
       $("amount").value = "";

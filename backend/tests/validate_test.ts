@@ -75,3 +75,15 @@ Deno.test("full bid: valid input", async () => {
   const r = await validateBid({ artwork_id: "3", amount: "150", name: " Ann  Smith ", display_name: "", email: "Ann@Example.nl", phone: "06 1234 5678", consent: true }, dns);
   assertEquals(r, { ok: true, value: { artwork_id: 3, amount: 150, name: "Ann Smith", display_name: "Ann", email: "ann@example.nl", phone: "+31612345678" } });
 });
+
+Deno.test("email OR phone: either one is enough, neither is an error", async () => {
+  const base = { artwork_id: 3, amount: 150, name: "Ann Smith", consent: true };
+  const emailOnly = await validateBid({ ...base, email: "ann@example.nl", phone: "" }, dns);
+  assert(emailOnly.ok && emailOnly.value.email === "ann@example.nl" && emailOnly.value.phone === null, "email only");
+  const phoneOnly = await validateBid({ ...base, phone: "06 1234 5678" }, dns);
+  assert(phoneOnly.ok && phoneOnly.value.phone === "+31612345678" && phoneOnly.value.email === null, "phone only");
+  const neither = await validateBid({ ...base, email: "  ", phone: "" }, dns);
+  assert(!neither.ok && "email" in neither.errors && "phone" in neither.errors, "neither");
+  const badPhone = await validateBid({ ...base, email: "ann@example.nl", phone: "123" }, dns);
+  assert(!badPhone.ok && "phone" in badPhone.errors && !("email" in badPhone.errors), "a filled-in phone must still be valid");
+});

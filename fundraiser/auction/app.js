@@ -77,11 +77,16 @@ export async function placeBid(payload) {
 }
 
 // Light client-side checks for instant feedback; the server is the authority.
-export const quickChecks = {
-  name: (v) => (v.trim().length >= 2 ? "" : "Please enter your full name."),
-  email: (v) => (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.trim()) ? "" : "This doesn't look like a valid email address."),
-  phone: (v) => (v.replace(/[^\d]/g, "").length >= 9 ? "" : "Please enter your mobile number."),
-};
+// Email and phone: at least one, and whichever is filled in must look valid.
+export function quickChecks(v) {
+  const errs = {};
+  if (v.name.trim().length < 2) errs.name = "Please enter your full name.";
+  const email = v.email.trim(), phone = v.phone.trim();
+  if (!email && !phone) errs.email = errs.phone = "Please enter an email address or a mobile number, so we can reach you.";
+  if (email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) errs.email = "This doesn't look like a valid email address.";
+  if (phone && phone.replace(/[^\d]/g, "").length < 9) errs.phone = "This doesn't look like a phone number.";
+  return errs;
+}
 
 const STORE = "auction-bidder";
 export const rememberMe = {

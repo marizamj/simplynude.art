@@ -135,9 +135,22 @@ Deno.test({ name: "integration", sanitizeOps: false, sanitizeResources: false, f
     assertEquals(sent.filter((s) => s.url.includes("resend")).length, 1);
   });
 
+  await t.step("phone-only bidder: SMS but no email when outbid", async () => {
+    await sql`delete from notifications`;
+    const { bid, sent, pending } = setup();
+    await bid({ name: "Pia Phone", phone: "06 2222 3333", consent: true, artwork_id: 7, amount: 190 });
+    await Promise.all(pending.splice(0)); sent.length = 0;
+    await bid({ ...bob, artwork_id: 7, amount: 200 });
+    await Promise.all(pending);
+    assertEquals(sent.filter((s) => s.url.includes("resend")).length, 0);
+    assertEquals(sent.filter((s) => s.url.includes("twilio")).length, 1);
+    const logs = await sql`select channel, status, detail from notifications where bidder_id = (select id from bidders where phone = '+31622223333') order by channel`;
+    assertEquals(logs.map((l) => `${l.channel}:${l.status}`), ["email:skipped", "sms:sent"]);
+  });
+
   await t.step("backup list ranks one row per person, highest first", async () => {
-    const rows = await sql`select email, amount from backup_list where artwork_id = 7 order by amount desc`;
-    assertEquals(rows.map((r) => `${r.email}:${r.amount}`), ["ann@example.nl:180.00", "bob@gmail.com:170.00"]);
+    const rows = await sql`select email, phone, amount from backup_list where artwork_id = 7 order by amount desc`;
+    assertEquals(rows.map((r) => `${r.email ?? r.phone}:${r.amount}`), ["bob@gmail.com:200.00", "+31622223333:190.00", "ann@example.nl:180.00"]);
   });
 
   await t.step("closed auction", async () => {

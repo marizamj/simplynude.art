@@ -7,7 +7,7 @@ export type PlaceBidResult =
   | { ok: false; error: string; next_min?: number; max?: number; opens_at?: string };
 
 export type Deps = {
-  placeBid: (v: { artwork_id: number; amount: number; name: string; display_name: string; email: string; phone: string }) => Promise<PlaceBidResult>;
+  placeBid: (v: { artwork_id: number; amount: number; name: string; display_name: string; email: string | null; phone: string | null }) => Promise<PlaceBidResult>;
   checkDomain: DomainChecker;
   notify: NotifyConfig;
   fetch: typeof fetch;
@@ -28,6 +28,7 @@ function messageFor(r: Extract<PlaceBidResult, { ok: false }>): string {
     case "not_open": return "Bidding hasn't opened yet.";
     case "not_found": return "This artwork isn't in the auction.";
     case "rate_limited": return "Too many bids in a short time. Please wait a minute.";
+    case "no_contact": return "Please enter an email address or a mobile number, so we can reach you.";
     default: return "Your bid couldn't be placed. Please check your details and try again.";
   }
 }
@@ -36,14 +37,19 @@ export async function notifyOutbid(deps: Deps, bidId: number, artworkId: number,
   const tasks: Promise<void>[] = [];
 
   const email = buildEmail(deps.notify, o, artworkId, title, newAmount, nextMin);
-  tasks.push(sendEmail(deps.notify, o.email, email, deps.fetch).then((r) =>
+  const emailSend: Promise<SendResult> = o.email
+    ? sendEmail(deps.notify, o.email, email, deps.fetch)
+    : Promise.resolve({ status: "skipped", detail: "no email given" });
+  tasks.push(emailSend.then((r) =>
     deps.logNotification({ bid_id: bidId, artwork_id: artworkId, bidder_id: o.bidder_id, channel: "email", status: r.status, detail: r.detail })
   ));
 
   tasks.push((async () => {
     let r: SendResult;
     const cooldown = deps.notify.smsCooldownMinutes ?? 10;
-    if (cooldown > 0 && await deps.recentSmsSent(o.bidder_id, artworkId, cooldown)) {
+    if (!o.phone) {
+      r = { status: "skipped", detail: "no phone given" };
+    } else if (cooldown > 0 && await deps.recentSmsSent(o.bidder_id, artworkId, cooldown)) {
       r = { status: "skipped", detail: `cooldown ${cooldown} min` };
     } else {
       r = await sendSms(deps.notify, o.phone, buildSms(deps.notify, artworkId, title, newAmount), deps.fetch);

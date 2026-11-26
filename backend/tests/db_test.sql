@@ -32,6 +32,15 @@ select pg_temp.assert((place_bid(2, 50, 'Ann Smith', 'Ann', 'ann@example.com', '
 select pg_temp.assert((place_bid(2, 50, 'A', 'Ann', 'ann@example.com', '+31612345678')->>'error') = 'bad_name', 'too-short name');
 select pg_temp.assert((place_bid(2, 50, 'Ann Smith', '   ', 'ann@example.com', '+31612345678')->>'error') = 'bad_display_name', 'blank display name');
 
+-- Email OR phone
+select pg_temp.assert((place_bid(2, 50, 'Eva Klein', 'Eva', 'eva@example.com', null)->>'ok')::bool, 'email only accepted');
+select pg_temp.assert((place_bid(2, 55, 'Finn Berg', 'Finn', null, '+31644445555')->>'ok')::bool, 'phone only accepted');
+select pg_temp.assert((place_bid(2, 60, 'Gus Day', 'Gus', '', '  ')->>'error') = 'no_contact', 'neither email nor phone rejected');
+select pg_temp.assert((place_bid(2, 60, 'Finn Berg', 'Finn', 'finn@example.com', '+31644445555')->>'ok')::bool, 'phone-only bidder adds email later');
+select pg_temp.assert((select count(*) from bidders where phone = '+31644445555') = 1 and (select email from bidders where phone = '+31644445555') = 'finn@example.com', 'same person recognised by phone, email filled in');
+select pg_temp.assert((place_bid(2, 65, 'Eva Klein', 'Eva', 'eva@example.com', null)->'outbid'->>'phone') = '+31644445555', 'outbid carries the phone of a phone-first bidder');
+delete from bids where artwork_id = 2; delete from bidders where email in ('eva@example.com','finn@example.com');
+
 -- Rate limit: Carl places 5 quick bids, the 6th is refused
 select place_bid(2, 50 + n*5, 'Carl Day', 'Carl', 'carl@example.com', '+31611111111') from generate_series(0,4) n;
 select pg_temp.assert((place_bid(2, 100, 'Carl Day', 'Carl', 'carl@example.com', '+31611111111')->>'error') = 'rate_limited', 'rate limit after 5 bids/min');
@@ -72,5 +81,6 @@ end $$;
 select erase_contacts();
 select pg_temp.assert((select count(*) from bidders where email like '%@example.com') = 0, 'contacts erased');
 select pg_temp.assert((select count(*) from bids) = 8, 'bids kept after erase');
+select pg_temp.assert((select count(*) from bidders where phone is not null) = 0, 'phones erased');
 
 select 'ALL DB TESTS PASSED';

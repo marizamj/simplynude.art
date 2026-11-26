@@ -6,8 +6,8 @@ export type BidInput = {
   amount: number;
   name: string;
   display_name: string;
-  email: string;
-  phone: string; // E.164
+  email: string | null;
+  phone: string | null; // E.164
 };
 
 export type ValidationResult =
@@ -133,11 +133,20 @@ export async function validateBid(body: Record<string, unknown>, checkDomain: Do
     : "";
   if (typeof display === "object") errors.display_name = display.error;
 
-  const phone = validatePhone(body.phone);
-  if (typeof phone === "object") errors.phone = phone.error;
-
-  const email = await validateEmail(body.email, checkDomain);
-  if (typeof email === "object") errors.email = email.error;
+  // Email OR phone: at least one, and whatever is given must be valid.
+  let phone: string | null = null, email: string | null = null;
+  const hasPhone = clean(body.phone) !== "", hasEmail = clean(body.email) !== "";
+  if (!hasPhone && !hasEmail) {
+    errors.email = errors.phone = "Please enter an email address or a mobile number, so we can reach you.";
+  }
+  if (hasPhone) {
+    const p = validatePhone(body.phone);
+    if (typeof p === "object") errors.phone = p.error; else phone = p;
+  }
+  if (hasEmail) {
+    const e = await validateEmail(body.email, checkDomain);
+    if (typeof e === "object") errors.email = e.error; else email = e;
+  }
 
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -147,8 +156,8 @@ export async function validateBid(body: Record<string, unknown>, checkDomain: Do
       amount: amount as number,
       name: name as string,
       display_name: display as string,
-      email: email as string,
-      phone: phone as string,
+      email,
+      phone,
     },
   };
 }

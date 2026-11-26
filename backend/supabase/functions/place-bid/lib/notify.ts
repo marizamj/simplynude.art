@@ -4,8 +4,8 @@
 export type Outbid = {
   bidder_id: string;
   name: string;
-  email: string;
-  phone: string;
+  email: string | null;
+  phone: string | null;
   amount: number; // their (now beaten) bid
 };
 
