@@ -1,0 +1,8 @@
+/* Tilda Sans by ParaType for Tilda, SIL Open Font License 1.1 */
+@font-face {
+  font-family: "TildaSans";
+  font-style: normal;
+  font-weight: 250 1000;
+  font-display: swap;
+  src: url("TildaSans-VF.woff2") format("woff2-variations"), url("TildaSans-VF.woff2") format("woff2");
+}
