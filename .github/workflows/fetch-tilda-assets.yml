@@ -1,0 +1,20 @@
+# One-off: copies the landing page's images and font from Tilda's CDN into assets/ and commits them.
+name: Fetch Tilda assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/fetch-tilda-assets.sh
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git diff --cached --quiet && echo "nothing new" && exit 0
+          git commit -m "Self-host landing page images and Tilda Sans"
+          git push
