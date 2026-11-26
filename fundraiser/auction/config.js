@@ -4,5 +4,5 @@ export const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
 export const SUPABASE_ANON_KEY = "YOUR-ANON-OR-PUBLISHABLE-KEY";
 
 // Where the fundraiser landing page lives (linked from the header).
-export const FUNDRAISER_URL = "https://simplynude.art/fundraiser/";
+export const FUNDRAISER_URL = "../"; // the fundraiser page, relative so it works on any domain
 export const AUCTION_TITLE = "Art auction for Nadia";

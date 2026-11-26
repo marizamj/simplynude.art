@@ -23,7 +23,7 @@ import { AUCTION_TITLE, FUNDRAISER_URL } from "./config.js";
 
 document.getElementById("title").textContent = AUCTION_TITLE;
 document.title = AUCTION_TITLE;
-if (FUNDRAISER_URL.startsWith("https://")) document.getElementById("intro").append(" ", el("a", { href: FUNDRAISER_URL, text: "About the fundraiser" }));
+if (FUNDRAISER_URL) document.getElementById("intro").append(" ", el("a", { href: FUNDRAISER_URL, text: "About the fundraiser" }));
 
 const grid = document.getElementById("grid");
 const cards = new Map();

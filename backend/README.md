@@ -44,8 +44,9 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
    npm i -g supabase
    supabase login
    supabase link --project-ref YOUR_REF
-   supabase secrets set SITE_URL=https://simplynude.art/fundraiser/auction \
-     AUCTION_TITLE="Nadia's benefit auction" ALLOWED_ORIGIN=https://simplynude.art/fundraiser/auction \
+   # While on GitHub Pages; switch both to https://simplynude.art… after the move.
+   supabase secrets set SITE_URL=https://marizamj.github.io/simplynude.art/fundraiser/auction \
+     AUCTION_TITLE="Nadia's benefit auction" ALLOWED_ORIGIN=https://marizamj.github.io \
      RESEND_API_KEY=re_… EMAIL_FROM="Nadia's auction <auction@simplynude.art>" \
      TWILIO_ACCOUNT_SID=AC… TWILIO_AUTH_TOKEN=… TWILIO_FROM=NadiaArt
    supabase functions deploy place-bid
