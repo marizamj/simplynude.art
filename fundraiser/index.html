@@ -28,6 +28,17 @@ img{max-width:100%}
 .story .facts ul{padding-left:20px;margin:0 0 8px}
 .story .facts-title{font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5A5570;margin:0 0 10px}
 .story blockquote{margin:8px 0 28px;padding:4px 0 4px 22px;border-left:3px solid #1F5C5A;font-family:Fraunces,Georgia,serif;font-size:26px;line-height:1.3;font-weight:600}
+.story .aside{background:#E6E3EC;border-radius:6px;padding:20px 24px 4px;margin:0 0 22px}
+.story .photo{margin:40px 0}
+.story .photo img{width:100%;display:block;border-radius:6px;object-fit:cover}
+.summary{font-family:Inter,system-ui,sans-serif;font-size:17px;line-height:1.55;background:#fff;border-radius:6px;padding:22px 24px 10px;margin:0 0 28px}
+.summary ul{margin:0;padding-left:20px}.summary li{margin:0 0 12px}
+.mid-donate{font-family:Inter,system-ui,sans-serif;background:#1E1B2E;color:#F2F0F5;border-radius:6px;padding:20px 24px;margin:40px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mid-donate p{margin:0;font-size:16px;line-height:1.5}
+.btn-light{display:inline-flex;align-items:center;min-height:46px;padding:0 24px;border-radius:999px;background:#F2F0F5;color:#1E1B2E;font-weight:600;font-size:16px;text-decoration:none}
+#sticky-donate{display:none}
+@media (max-width:640px){#sticky-donate{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#1E1B2E;color:#F2F0F5;font-family:Inter,system-ui,sans-serif;font-size:15px;transform:translateY(110%);transition:transform .25s}
+#sticky-donate.show{transform:none}}
 .story .lead{font-family:Fraunces,Georgia,serif;font-size:28px;line-height:1.3;font-weight:600;margin:28px 0}
 .content-note{font-family:Inter,system-ui,sans-serif;font-size:14px;color:#5A5570;border:1px solid #DCD8E4;border-radius:6px;padding:10px 14px;margin:0 0 28px}
 .todo{background:#FFF3C4;border:1px dashed #B58B00;border-radius:6px;padding:10px 14px;font-family:Inter,system-ui,sans-serif;font-size:15px}
@@ -64,15 +75,26 @@ img{max-width:100%}
 </header>
 
 <main class="story" style="max-width: 680px; margin: 0 auto; padding: 24px 24px 56px">
+  <div class="summary">
+    <p class="facts-title" style="font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5A5570;margin:0 0 12px">In short</p>
+    <ul>
+      <li>For almost a year Nadia has been severely depressed and suicidal.</li>
+      <li>Treatment through Dutch healthcare hasn’t helped: an intensive trauma programme made things worse, another practice turned her down as “too complex”, and medication had severe side effects.</li>
+      <li>Private treatment she paid for herself finally made a difference. One retreat gave her hope for the first time in a long while.</li>
+      <li>€10,400 pays for five retreats over a year and about ten sessions of trauma therapy.</li>
+    </ul>
+  </div>
   <p class="content-note">This story talks about suicide and self-harm.</p>
   <p>Hi, I’m Nadia. If you’re here, you probably know me, or you got this link from someone who does.</p>
   <p>Some mornings I wake up with an urge to hurt myself so strong that it frightens me.</p>
   <p>Another day, I might get overstimulated in a social situation and leave early, telling people that I’m tired. I come home, lock myself away, and hurt myself. Afterwards, I’m often shocked by what I’ve done.</p>
   <p>Thoughts of ending my life come at the most ordinary moments: waiting at a traffic light, or cycling home in the evening. Sometimes I have to stop and fight them.</p>
   <p>So far, I’ve been able to talk myself out of it and ask for help. But I’m becoming increasingly frightened by how difficult it is to keep myself safe. I’m afraid that one day I might not be able to stop myself anymore. Life has become unbearable like this.</p>
-  <p>I can look perfectly fine when you see me. I can dress up, go out, talk to people, and sometimes even seem okay. But you have no idea what’s going on in my mind.</p>
+  <blockquote>I can look perfectly fine when you see me. I can dress up, go out, talk to people, and sometimes even seem okay. But you have no idea what’s going on in my mind.</blockquote>
   <p>Whenever I’m alone, on public transport, or when it gets dark, I often start crying. Sometimes it feels like it just never ends. Thoughts of suicide are always in the back of my mind.</p>
   <p>When I’m with someone, I can sometimes feel okay. I can distract myself, get through the day, and function. But when I’m alone, things can quickly become overwhelming, and I struggle to keep myself safe.</p>
+
+  <figure class="photo"><img loading="lazy" src="img/bw.jpg" alt="Black and white portrait of Nadia leaning against a wall" style="aspect-ratio:4/5;max-height:640px"></figure>
 
   <h2>Almost a year of trying to get help</h2>
   <div class="facts">
@@ -96,12 +118,14 @@ img{max-width:100%}
   <p>I’ve spoken to around 20 therapists, trying to find someone and some form of treatment that could help me. They helped me manage my state a bit better and ask for help, but they didn’t help me actually heal.</p>
   <p>Right now, I’m once again waiting to access another treatment. But at this point, I honestly don’t know what to trust anymore.</p>
 
-  <h2>How the Dutch mental healthcare system works in my situation</h2>
-  <blockquote>The Dutch healthcare system helps me survive a crisis. But it doesn’t help me recover.</blockquote>
+  <h2>Why the system isn’t enough</h2>
   <p>In the Netherlands, when someone’s mental health deteriorates to the point of a severe crisis, they can be referred to a crisis team. In my case, the team monitors my condition, helps me understand my triggers, and regularly talks to me to help stabilise my state. However, their role is to provide crisis support, not ongoing therapy or treatment.</p>
   <p>Once I become somewhat more stable, their involvement ends, and I’m referred to a specialised treatment centre. But the waiting lists can take forever. In my experience, the treatment I eventually get referred to either doesn’t help, or I’m rejected because my case is considered too complex. So it’s months of waiting for nothing. And I can’t just wait.</p>
   <p>In between, I’m left without appropriate treatment. My GP can’t help me because my case is beyond their expertise. Eventually, my condition deteriorates again, and I end up in another severe crisis, sometimes after self-harm or suicide attempts, and I’m referred back to the crisis team.</p>
   <p>This is the vicious cycle I’m stuck in: crisis, stabilisation, referral, months of waiting, and then another crisis, without ever getting the treatment I desperately need.</p>
+  <blockquote>The Dutch healthcare system helps me survive a crisis. But it doesn’t help me recover.</blockquote>
+
+  <figure class="photo"><img loading="lazy" src="img/coat.jpg" alt="Nadia wrapped in a dark coat on a grey beach, eyes closed" style="aspect-ratio:3/2"></figure>
 
   <h2>I’ve finally found something that gives me hope</h2>
   <p>Alongside the treatments covered by Dutch health insurance, I’ve also tried other approaches that I paid for out of my own pocket, using what little money I had left.</p>
@@ -109,13 +133,16 @@ img{max-width:100%}
   <p>I experienced some relief and, for the first time in a long while, began to see results. Even a relatively small amount of this treatment made a noticeable difference, sometimes more than several regular therapy appointments. I felt more stable, and some symptoms I’d had for a year were gone.</p>
   <p>I really want to continue working with these specialists, because I feel that, for the first time, I’m moving in the right direction.</p>
   <p>But I don’t have the money to continue.</p>
+  <div class="mid-donate"><p>Every donation goes towards Nadia’s treatment.</p><a class="btn-light" href="https://whydonate.com/fundraising/help-nadia-get-a-chance-to-start-living-again" target="_blank" rel="noopener">Donate</a></div>
 
   <h2>Why I can’t afford to keep waiting</h2>
+  <div class="aside">
   <p>Imagine having a toothache and waiting for a dentist’s appointment a week from now. During that week, you take painkillers just to get through the days until your appointment.</p>
   <p>Now imagine that the appointment keeps getting postponed, not for another week, but for an entire year. You’re still taking painkillers, but the underlying problem remains untreated. The tooth starts to rot, and it keeps getting worse.</p>
+  </div>
   <p>That’s how I feel.</p>
   <p>I have a lot of support around me, and I’m incredibly grateful for it. People help me get through the days, distract me, listen to me, hug me, and make life a little more bearable.</p>
-  <p class="lead">But support isn’t the same as treatment.</p>
+  <blockquote>But support isn’t the same as treatment.</blockquote>
   <p>What I need now is an approach that addresses the underlying trauma, rather than just helping me manage the symptoms while I wait for something to change.</p>
   <p>I honestly don’t know how much longer I can keep going like this. I’m frightened by how much worse things have become, and I don’t feel I can afford to spend another several months waiting for treatment that may or may not be suitable for me.</p>
 
@@ -123,15 +150,13 @@ img{max-width:100%}
   <p>I tried different private treatments, and this is where I felt the improvement. There are two approaches I’d like to continue:</p>
   <ul>
     <li><strong>Therapeutic retreats</strong>, combining guided inner work, meditation, individual support and shared experiences within a supportive community. I’ve already attended one of these retreats, and it had a profound effect. It gave me something I hadn’t felt in a very long time: hope that I could actually get better.</li>
-    <li><strong>Trauma therapy</strong>, combining EMDR, body-oriented and lineage work.</li>
+    <li><strong>Supportive trauma therapy</strong> alongside the retreats. I’m still looking for the right therapist here in the Netherlands. I’ve reached out to two people: one works more with EMDR, the other more with body work and lineage trauma. I don’t know yet which of them will be the right fit, or whether it will be someone else.</li>
   </ul>
-  <p>I know I wrote that EMDR made things worse for me. This time it’s different: instead of a fixed protocol on a tight schedule, this therapist combines it with body work and goes at a pace my nervous system can actually handle, so I don’t get pushed past what I can carry.</p>
-  <p>I know that one experience doesn’t guarantee recovery. But it showed me that there may be approaches that can help me, and that it’s worth continuing to explore them with the specialists I’ve found.</p>
+  <p>I know that one experience doesn’t guarantee recovery. But it showed me that there may be approaches that can help me, and that it’s worth continuing to explore them.</p>
   <p>I want to continue with this combination of treatments because I believe it offers me a real opportunity to work on my trauma and move towards a more stable life.</p>
   <p>But I can’t do it alone financially.</p>
 </main>
 
-<figure style="margin: 0 auto; max-width: 1120px; padding: 0 24px 72px"><img loading="lazy" src="img/coat.jpg" alt="Nadia wrapped in a dark coat on a grey beach, eyes closed" style="width: 100%; aspect-ratio: 3 / 2; max-height: 620px; object-fit: cover; border-radius: 6px; display: block"></figure>
 
 <section id="donate" style="background: #1E1B2E; color: #F2F0F5">
   <div style="max-width: 1120px; margin: 0 auto; padding: 72px 24px; display: flex; flex-wrap: wrap; gap: 48px">
@@ -139,7 +164,7 @@ img{max-width:100%}
       <h2 class="h2" style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 40px; line-height: 1.1">Where the money goes</h2>
       <ul class="money" style="margin: 0; padding: 0; list-style: none; font-size: 18px; line-height: 1.55; color: #CFCBDA">
         <li style="display: flex; gap: 16px"><strong style="flex: 0 0 96px; color: #F2F0F5">€8,400</strong><span>Five therapeutic retreats over one year, combining guided inner work, meditation, individual support and shared experiences within a supportive community</span></li>
-        <li style="display: flex; gap: 16px"><strong style="flex: 0 0 96px; color: #F2F0F5">≈ €2,000</strong><span>9–10 trauma therapy sessions. An estimate: sessions cost €100–200 an hour, and Nadia hasn’t had a first meeting with this therapist yet.</span></li>
+        <li style="display: flex; gap: 16px"><strong style="flex: 0 0 96px; color: #F2F0F5">≈ €2,000</strong><span>About 9–10 sessions of supportive trauma therapy (body work, lineage trauma or EMDR). Nadia is still choosing a therapist, so this is an estimate: sessions cost €100–200 an hour.</span></li>
         <li style="display: flex; gap: 16px; border-top: 1px solid #3D3852; padding-top: 12px"><strong style="flex: 0 0 96px; color: #F2F0F5">€10,400</strong><span style="color: #F2F0F5; font-weight: 600">Total</span></li>
       </ul>
       <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #CFCBDA">The amount reflects the full cost of the five retreats and a series of therapy sessions. The treatment centre offers scholarships to people who can’t afford the full price, but it can’t run the programme for free, because most of the people who run it are volunteers too. Nadia hopes to raise as much as possible towards this amount, so she can work with the organisers to find a way to take part, even if the full target isn’t reached.</p>
@@ -162,7 +187,7 @@ img{max-width:100%}
   <h2 style="margin-top: 0">I’m asking for your help</h2>
   <p>Asking people for financial help, sharing something so personal, and admitting how desperate my situation has become is an enormous step for me.</p>
   <p>It’s not easy to write these words or to make my struggles public. But I’ve reached a point where I need to ask for help. Being ill has reduced my income, and I’ve built up debt just covering my living costs. Normally this is the moment when family steps in, but that isn’t an option for me.</p>
-  <p class="lead">I don’t want to die. I want to live.</p>
+  <blockquote>I don’t want to die. I want to live.</blockquote>
   <p>I want to feel safe in my own body, enjoy ordinary days, spend time with people without becoming overwhelmed, and eventually return to a life that feels worth living.</p>
   <p>I’m raising money to make this treatment possible and to give myself a chance to get better.</p>
   <p>If you can contribute, any amount would mean a lot to me. And if you can’t donate, sharing my story would also help enormously.</p>
@@ -190,8 +215,7 @@ img{max-width:100%}
 <section aria-label="Photos of Nadia" style="max-width: 1120px; margin: 0 auto; padding: 0 24px 72px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
   <img loading="lazy" src="img/chair.jpg" alt="Nadia sitting on a wooden chair in a studio" style="width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block">
   <img loading="lazy" src="img/bridge.jpg" alt="Nadia in a red dress on a footbridge in front of a concrete apartment block" style="width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block">
-  <img loading="lazy" src="img/bw.jpg" alt="Black and white portrait of Nadia leaning against a wall" style="width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block">
-</section>
+  </section>
 
 <section style="border-top: 1px solid #DCD8E4">
   <div style="max-width: 1120px; margin: 0 auto; padding: 56px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px">
@@ -209,5 +233,13 @@ img{max-width:100%}
 </footer>
 
 </div>
+<div id="sticky-donate" aria-hidden="true"><span>Help Nadia get treatment</span><a class="btn-light" style="min-height:40px;padding:0 20px;font-size:15px" href="https://whydonate.com/fundraising/help-nadia-get-a-chance-to-start-living-again" target="_blank" rel="noopener" tabindex="-1">Donate</a></div>
+<script>
+(function(){var bar=document.getElementById('sticky-donate'),hdr=document.querySelector('header'),don=document.getElementById('donate');
+if(!('IntersectionObserver' in window)||!bar||!hdr||!don)return;var pastHeader=false,atDonate=false;
+function upd(){bar.classList.toggle('show',pastHeader&&!atDonate)}
+new IntersectionObserver(function(e){pastHeader=!e[0].isIntersecting&&e[0].boundingClientRect.top<0;upd()}).observe(hdr);
+new IntersectionObserver(function(e){atDonate=e[0].isIntersecting||e[0].boundingClientRect.top<0;upd()}).observe(don);})();
+</script>
 </body>
 </html>
