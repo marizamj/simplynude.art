@@ -106,7 +106,7 @@ The tests need a local Postgres 15+ (they create the `anon`, `authenticated` and
 
 - **`submit-work` edge function** validates everything (artist names allow studio names and numbers but no links; prices understand `1.000`, `1,000` and `80,50` and start at €5; real image types only; honeypot; max 10 per email, 20 per IP and 60 in total per hour), saves the text in the private `submissions` table (photos are **not** stored), then emails the team with the photos attached. All text is sanitised first: invisible and direction-override characters and HTML tags are removed, and values that would run as spreadsheet formulas are refused.
 - **Team email** goes to `SUBMISSIONS_TO` (default mayak.art.group@gmail.com) with the photos attached (max 4 MB each, so all 5 always fit). **This email is the only copy of the photos**; if it fails, the details are sent again without them, with a note to ask the artist. **Reply-To is the artist**, so you can answer straight from your inbox. If Resend rate-limits it, it's retried once.
-- **Artist confirmation** contains nothing from the form (no name, no title), because anyone can type any address in; it's sent at most once per address per day and 40 per day in total. It's sent only when `EMAIL_FROM` is set, because that needs a verified domain in Resend. Without it the team email comes from `onboarding@resend.dev`, which Resend only delivers to the address of your Resend account.
+- **Artist confirmation** is **off** (set the secret `ARTIST_CONFIRMATION=on` to turn it on, once `EMAIL_FROM` is a real, monitored address). It contains nothing from the form (no name, no title), because anyone can type any address in; it's sent at most once per address per day and 40 per day in total. It's sent only when `EMAIL_FROM` is set, because that needs a verified domain in Resend. Without it the team email comes from `onboarding@resend.dev`, which Resend only delivers to the address of your Resend account.
 - Every submission is saved even if email fails. `team_email` / `artist_email` on the row say `sent`, `failed: …` or `skipped: …`.
 
 Secrets (dashboard → Edge Functions → Secrets, or `supabase secrets set`):
@@ -116,6 +116,7 @@ Secrets (dashboard → Edge Functions → Secrets, or `supabase secrets set`):
 | `RESEND_API_KEY` | required for email |
 | `EMAIL_FROM` | once simplynude.art is verified in Resend, e.g. `Nadia's benefit auction <auction@simplynude.art>` |
 | `SUBMISSIONS_TO` | optional, default mayak.art.group@gmail.com |
+| `ARTIST_CONFIRMATION` | `on` to email artists a confirmation; off by default |
 | `OPEN_CALL_ORIGINS` | optional, default `https://simplynude.art,https://www.simplynude.art,https://marizamj.github.io` |
 | `IP_SALT` | optional; defaults to the service role key, so stored IP hashes can't be reversed |
 
