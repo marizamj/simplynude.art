@@ -12,6 +12,9 @@
 <meta property="og:description" content="Any medium. Silent auction and fixed-price sales in Amsterdam on 9 January. Deadline 3 January.">
 <meta property="og:image" content="https://simplynude.art/fundraiser/img/hero.jpg">
 <link rel="icon" href="../../assets/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://tprqltekorczjfqbakjt.supabase.co" crossorigin>
 <link rel="stylesheet" href="../auction/styles.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400&amp;display=swap">
 <style>
@@ -268,16 +271,17 @@ f.addEventListener("change", (e) => {
 
 // ── Photos: shrink in the browser so uploads are quick on mobile ──
 async function shrink(file) {
-  let bmp;
+  let bmp, tmpUrl;
   try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
   catch {
     // Some browsers can't decode via createImageBitmap (e.g. HEIC outside Safari): try an <img>.
+    tmpUrl = URL.createObjectURL(file);
     bmp = await new Promise((res, rej) => {
       const img = new Image();
       img.onload = () => res(img);
       img.onerror = () => rej(new Error("decode"));
-      img.src = URL.createObjectURL(file);
-    });
+      img.src = tmpUrl;
+    }).finally(() => URL.revokeObjectURL(tmpUrl));
   }
   const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
   const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
@@ -286,7 +290,11 @@ async function shrink(file) {
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  return await new Promise((res) => c.toBlob(res, "image/jpeg", QUALITY));
+  bmp.close?.(); // a decoded 12-megapixel photo holds ~48 MB; free it right away on phones
+  const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", QUALITY));
+  c.width = c.height = 0;
+  if (!blob) throw new Error("encode");
+  return blob;
 }
 
 function renderThumbs() {
@@ -380,6 +388,7 @@ f.addEventListener("submit", (e) => {
   // XHR, not fetch, for upload progress on slow connections.
   const xhr = new XMLHttpRequest();
   xhr.open("POST", ENDPOINT);
+  xhr.timeout = 180000; // 3 minutes: generous for slow mobile uploads, but never stuck forever
   xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
   xhr.upload.onprogress = (ev) => {
     if (ev.lengthComputable) progress.textContent = `Uploading photos… ${Math.round((ev.loaded / ev.total) * 100)}%`;
@@ -391,6 +400,11 @@ f.addEventListener("submit", (e) => {
     if (xhr.status === 200 && body.ok) return success();
     if (body.errors) return showErrs(body.errors);
     formMsg.textContent = body.message || "Something went wrong. Please try again, or email us.";
+    formMsg.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  xhr.ontimeout = () => {
+    go.disabled = false; progress.textContent = "";
+    formMsg.textContent = "This is taking too long. Please check your connection and try again. If it keeps happening, email us.";
     formMsg.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   xhr.onerror = () => {

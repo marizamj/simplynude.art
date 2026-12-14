@@ -18,6 +18,7 @@ type World = {
   recent: { byEmail: number; byIp: number; total: number };
   confirmations: { toEmail: number; total: number };
   failInsert: boolean;
+  failUpload?: string;
   resendStatus: (body: Record<string, unknown>) => number;
 };
 
@@ -35,7 +36,10 @@ function setup(over: Partial<Deps> = {}) {
     countRecent: async () => w.recent,
     countConfirmations: async () => w.confirmations,
     retryDelayMs: 0,
-    uploadPhoto: async (path, p) => void w.files.set(path, p.bytes),
+    uploadPhoto: async (path, p) => {
+      if (w.failUpload === path) throw new Error("storage down");
+      w.files.set(path, p.bytes);
+    },
     removePhotos: async (paths) => paths.forEach((p) => w.files.delete(p)),
     insert: async (row) => {
       if (w.failInsert) throw new Error("db down");
@@ -167,6 +171,21 @@ Deno.test("submit: if saving fails, uploaded photos are removed", async () => {
   assertEquals((await handler(req(good(), [JPG, JPG]))).status, 503);
   assertEquals(w.files.size, 0);
   assertEquals(w.mails.length, 0);
+});
+
+Deno.test("submit: if one photo upload fails, the others are removed and nothing is saved", async () => {
+  const { w, handler } = setup();
+  w.failUpload = "id-1/2.png";
+  assertEquals((await handler(req(good(), [JPG, PNG, JPG]))).status, 503);
+  assertEquals(w.files.size, 0);
+  assertEquals(w.rows.length, 0);
+});
+
+Deno.test("submit: odd field names can't confuse the parser", async () => {
+  const { w, handler } = setup();
+  const r = await handler(req({ ...good(), constructor: "x", ["__proto__"]: "y", toString: "z", hasOwnProperty: "w" } as Record<string, string>));
+  assertEquals(r.status, 200);
+  assertEquals(w.rows.length, 1);
 });
 
 Deno.test("submit: CORS preflight, wrong method, wrong origin, JSON body", async () => {

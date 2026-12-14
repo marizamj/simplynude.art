@@ -102,11 +102,11 @@ export function createHandler(deps: Deps) {
       return json(400, { ok: false, message: "Invalid request" });
     }
 
-    const fields: Record<string, unknown> = {};
+    const fields: Record<string, unknown> = Object.create(null);
     const files: File[] = [];
     for (const [k, v] of form.entries()) {
       if (k === "photo" && typeof v !== "string") files.push(v);
-      else if (typeof v === "string" && !(k in fields)) fields[k] = v;
+      else if (typeof v === "string" && !Object.hasOwn(fields, k)) fields[k] = v;
     }
     if (files.length > MAX_PHOTOS * 2) return json(400, { ok: false, message: "Invalid request" });
 
@@ -130,17 +130,17 @@ export function createHandler(deps: Deps) {
     }
 
     const id = deps.newId ? deps.newId() : crypto.randomUUID();
-    const paths: string[] = [];
+    const paths = v.photos.map((p, i) => `${id}/${i + 1}.${p.ext}`);
     try {
-      for (let i = 0; i < v.photos.length; i++) {
-        const path = `${id}/${i + 1}.${v.photos[i].ext}`;
-        await deps.uploadPhoto(path, v.photos[i]);
-        paths.push(path);
-      }
+      // Upload in parallel: with 5 photos this is the slowest part of a submission.
+      const ups = await Promise.allSettled(v.photos.map((p, i) => deps.uploadPhoto(paths[i], p)));
+      const failed = ups.find((u) => u.status === "rejected");
+      if (failed) throw (failed as PromiseRejectedResult).reason;
       await deps.insert({ ...v.value, id, photos: paths, ip_hash: ipHash });
     } catch (e) {
       console.error("saving submission failed", e);
-      if (paths.length) await deps.removePhotos(paths).catch((err) => console.error("cleanup failed", err));
+      // Remove whatever did get uploaded (removing a missing path is harmless).
+      await deps.removePhotos(paths).catch((err) => console.error("cleanup failed", err));
       return json(503, { ok: false, message: "Something went wrong on our side. Please try again in a moment." });
     }
 
