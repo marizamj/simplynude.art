@@ -1,8 +1,8 @@
 // Emails for open-call submissions, sent with Resend.
 // Team email: every submission, with the photos attached and Reply-To set to the artist.
 // This email is the ONLY copy of the photos: they are not stored anywhere else.
-// Artist email: a short confirmation, only once EMAIL_FROM is set (it needs a verified domain;
-// without one Resend only delivers to the account owner's own address).
+// Artist email: a short confirmation, OFF by default. Turn it on with ARTIST_CONFIRMATION=on, once
+// EMAIL_FROM is set to a real address on the verified domain.
 import type { Photo, Submission } from "./validate.ts";
 
 export type EmailConfig = {
@@ -10,6 +10,7 @@ export type EmailConfig = {
   emailFrom?: string;   // e.g. "Nadia's benefit auction <auction@simplynude.art>" (verified domain)
   teamTo: string;       // where submissions go
   eventTitle: string;
+  confirmArtists?: boolean; // send the artist a confirmation; off unless ARTIST_CONFIRMATION=on
 };
 
 export type SendResult = { status: "sent" | "failed" | "skipped"; detail?: string };
@@ -159,5 +160,7 @@ export function emailConfigFromEnv(get: (k: string) => string | undefined): Emai
     emailFrom: get("EMAIL_FROM") || undefined,
     teamTo: get("SUBMISSIONS_TO") || "mayak.art.group@gmail.com",
     eventTitle: get("OPEN_CALL_EVENT") || "Nadia's benefit auction",
+    // Off by default: the sender address must be a real, monitored inbox before artists get mail from it.
+    confirmArtists: get("ARTIST_CONFIRMATION") === "on",
   };
 }

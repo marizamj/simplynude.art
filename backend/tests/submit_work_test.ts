@@ -100,7 +100,7 @@ Deno.test("submit: valid submission is saved (text only), team emailed with the 
 });
 
 Deno.test("submit: with EMAIL_FROM the artist gets a confirmation too", async () => {
-  const { w, handler } = setup({ email: { resendKey: "re_x", emailFrom: "A <a@simplynude.art>", teamTo: "team@example.nl", eventTitle: "T" } });
+  const { w, handler } = setup({ email: FROM });
   assertEquals((await handler(req(good()))).status, 200);
   await Promise.all(w.pending);
   assertEquals(w.mails.map((m) => m.to[0]), ["team@example.nl", "anna@gmail.com"]);
@@ -193,7 +193,22 @@ Deno.test("submit: fixed price without price is fine; catalogue opt-out is kept"
   assertEquals(w.rows[0].artist_bio, null);
 });
 
-const FROM = { resendKey: "re_x", emailFrom: "A <a@simplynude.art>", teamTo: "team@example.nl", eventTitle: "T" };
+const FROM = { resendKey: "re_x", emailFrom: "A <a@simplynude.art>", teamTo: "team@example.nl", eventTitle: "T", confirmArtists: true };
+
+Deno.test("confirmation: off by default, even with EMAIL_FROM set; team email still sent from it", async () => {
+  const { w, handler } = setup({ email: { ...FROM, confirmArtists: false } });
+  assertEquals((await handler(req(good()))).status, 200);
+  await Promise.all(w.pending);
+  assertEquals(w.mails.map((m) => m.to[0]), ["team@example.nl"]);
+  assertEquals(w.mails[0].from, "A <a@simplynude.art>");
+  assertEquals(w.status["id-1"][1], "skipped: artist confirmations are off");
+});
+
+Deno.test("confirmation: env switch", async () => {
+  const { emailConfigFromEnv } = await import("../supabase/functions/submit-work/lib/email.ts");
+  assertEquals(emailConfigFromEnv(() => undefined).confirmArtists, false);
+  assertEquals(emailConfigFromEnv((k) => (k === "ARTIST_CONFIRMATION" ? "on" : undefined)).confirmArtists, true);
+});
 
 Deno.test("confirmation: contains nothing the submitter typed", async () => {
   const { w, handler } = setup({ email: FROM });

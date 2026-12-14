@@ -78,7 +78,9 @@ export async function sendEmails(deps: Deps, id: string, s: Submission, photos: 
   }
 
   let artist: SendResult;
-  if (!deps.email.emailFrom) {
+  if (!deps.email.confirmArtists) {
+    artist = { status: "skipped", detail: "artist confirmations are off" };
+  } else if (!deps.email.emailFrom) {
     artist = { status: "skipped", detail: "EMAIL_FROM not set (needs a verified domain)" };
   } else {
     let c: { toEmail: number; total: number } | null = null;
