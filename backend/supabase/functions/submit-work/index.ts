@@ -8,6 +8,8 @@
 //                    (delivered only to your Resend account's email) and artists get no confirmation.
 //   SUBMISSIONS_TO   optional, default mayak.art.group@gmail.com
 //   OPEN_CALL_ORIGINS optional, comma-separated; default: the GitHub Pages site and simplynude.art
+//   IP_SALT          optional; defaults to the service role key (secret, so IP hashes can't be reversed)
+// Note: this function bundles ../place-bid/lib/validate.ts. After changing that file, redeploy both functions.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createHandler } from "./core.ts";
@@ -27,13 +29,18 @@ const handler = createHandler({
   checkDomain: dnsDomainChecker,
   countRecent: async (email, ipHash) => {
     const since = new Date(Date.now() - 3600_000).toISOString();
-    const [a, b] = await Promise.all([
-      admin.from("submissions").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", since),
-      admin.from("submissions").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since),
-    ]);
-    if (a.error) throw a.error;
-    if (b.error) throw b.error;
-    return { byEmail: a.count ?? 0, byIp: b.count ?? 0 };
+    const q = () => admin.from("submissions").select("id", { count: "exact", head: true }).gte("created_at", since);
+    const [a, b, c] = await Promise.all([q().eq("email", email), q().eq("ip_hash", ipHash), q()]);
+    for (const r of [a, b, c]) if (r.error) throw r.error;
+    return { byEmail: a.count ?? 0, byIp: b.count ?? 0, total: c.count ?? 0 };
+  },
+  countConfirmations: async (email) => {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const q = () => admin.from("submissions").select("id", { count: "exact", head: true })
+      .gte("created_at", since).like("artist_email", "sent%");
+    const [a, b] = await Promise.all([q().eq("email", email), q()]);
+    for (const r of [a, b]) if (r.error) throw r.error;
+    return { toEmail: a.count ?? 0, total: b.count ?? 0 };
   },
   uploadPhoto: async (path, p) => {
     const { error } = await admin.storage.from(BUCKET).upload(path, p.bytes, { contentType: p.type, upsert: false });
@@ -56,7 +63,8 @@ const handler = createHandler({
   // deno-lint-ignore no-explicit-any
   waitUntil: (p) => (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(p) : p,
   allowedOrigins: origins,
-  ipSalt: Deno.env.get("SUPABASE_URL") ?? "open-call",
+  // Secret salt, so stored IP hashes can't be reversed by trying every IP address.
+  ipSalt: Deno.env.get("IP_SALT") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "open-call",
 });
 
 Deno.serve(handler);

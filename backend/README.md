@@ -104,9 +104,9 @@ The tests need a local Postgres 15+ (they create the `anon`, `authenticated` and
 
 `fundraiser/open-call/` is a form where artists submit a work: their details, 1–5 photos (shrunk in the browser to 2000 px), title, medium, size, how it should be sold, catalogue yes/no, how it gets to Amsterdam, and whether they're coming. One form per work; the artist's own details are remembered for the next one.
 
-- **`submit-work` edge function** validates everything (same name/email checks as bids, real image types only, honeypot, max 10 per email and 20 per IP per hour), stores the photos in the **private** `submissions` bucket and a row in the private `submissions` table, then emails the team.
-- **Team email** goes to `SUBMISSIONS_TO` (default mayak.art.group@gmail.com) with the photos attached. **Reply-To is the artist**, so you can answer straight from your inbox.
-- **Artist confirmation** is sent only when `EMAIL_FROM` is set, because that needs a verified domain in Resend. Without it the team email comes from `onboarding@resend.dev`, which Resend only delivers to the address of your Resend account.
+- **`submit-work` edge function** validates everything (artist names allow studio names and numbers but no links; prices understand `1.000`, `1,000` and `80,50` and start at €5; real image types only; honeypot; max 10 per email, 20 per IP and 60 in total per hour), stores the photos in the **private** `submissions` bucket and a row in the private `submissions` table, then emails the team.
+- **Team email** goes to `SUBMISSIONS_TO` (default mayak.art.group@gmail.com) with the photos attached (up to 25 MB; any extra photos are named in the email and stay in Storage). **Reply-To is the artist**, so you can answer straight from your inbox. If Resend rate-limits it, it's retried once; if the email with photos fails, the details are sent again without them.
+- **Artist confirmation** contains nothing from the form (no name, no title), because anyone can type any address in; it's sent at most once per address per day and 40 per day in total. It's sent only when `EMAIL_FROM` is set, because that needs a verified domain in Resend. Without it the team email comes from `onboarding@resend.dev`, which Resend only delivers to the address of your Resend account.
 - Every submission is saved even if email fails. `team_email` / `artist_email` on the row say `sent`, `failed: …` or `skipped: …`.
 
 Secrets (dashboard → Edge Functions → Secrets, or `supabase secrets set`):
@@ -117,12 +117,18 @@ Secrets (dashboard → Edge Functions → Secrets, or `supabase secrets set`):
 | `EMAIL_FROM` | once simplynude.art is verified in Resend, e.g. `Nadia's benefit auction <auction@simplynude.art>` |
 | `SUBMISSIONS_TO` | optional, default mayak.art.group@gmail.com |
 | `OPEN_CALL_ORIGINS` | optional, default `https://simplynude.art,https://www.simplynude.art,https://marizamj.github.io` |
+| `IP_SALT` | optional; defaults to the service role key, so stored IP hashes can't be reversed |
 
-Deploy: `supabase functions deploy submit-work` (config.toml turns off JWT checks for it).
+Deploy: `supabase functions deploy submit-work` (config.toml turns off JWT checks for it). It bundles `place-bid/lib/validate.ts`, so after changing that file redeploy **both** functions.
 
 **Going through submissions** (SQL editor):
 ```sql
 select created_at, artist_name, email, title, medium, size, sale_type, price, delivery, attending, status, team_email
 from submissions order by created_at desc;
+```
+**Check for emails that didn't arrive** now and then (e.g. if the free plan's 100 emails a day ran out):
+```sql
+select created_at, artist_name, title, team_email from submissions
+where team_email is null or team_email not like 'sent%' order by created_at desc;
 ```
 Photos are in Storage → `submissions` → `<submission id>/`. Mark a work with `update submissions set status = 'accepted' where id = '…';` (or `declined` / `withdrawn`), and once it's in the auction, set `lot_id` to its `artworks.id`.

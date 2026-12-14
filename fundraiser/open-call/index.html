@@ -37,6 +37,8 @@ textarea[aria-invalid=true] { border-color: var(--warn); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choices .q { font-weight: 500; font-size: 15px; }
+fieldset.choices { gap: 8px; }
+fieldset.choices > legend.q { font-family: Inter, system-ui, sans-serif; font-size: 15px; margin: 0 0 8px; }
 .choices label.opt { flex-direction: row; align-items: center; gap: 10px; font-weight: 400; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; }
 .choices label.opt:has(input:checked) { border-color: var(--accent); background: #EEF5F4; }
 .choices.inline .opts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -114,6 +116,10 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 18
             <span class="err" data-for="city"></span>
           </label>
         </div>
+        <label><span>About you <span class="hint">optional. A few lines for the catalogue: your practice, background, what you make.</span></span>
+          <textarea name="artist_bio" maxlength="1500" style="min-height:90px"></textarea>
+          <span class="err" data-for="artist_bio"></span>
+        </label>
       </fieldset>
 
       <fieldset>
@@ -121,7 +127,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 18
         <div class="choices">
           <span class="q">Photos <span class="hint">1–5 photos. The first one is the main photo.</span></span>
           <label class="drop" id="drop">
-            <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple>
+            <input id="photoInput" type="file" aria-describedby="e-photos" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple>
             <span><strong>Choose photos</strong> or drag them here</span>
           </label>
           <div class="thumbs" id="thumbs"></div>
@@ -153,45 +159,45 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 18
 
       <fieldset>
         <legend>Selling it</legend>
-        <div class="choices" role="radiogroup" aria-label="How should it be sold?">
-          <span class="q">How should it be sold?</span>
+        <fieldset class="choices">
+          <legend class="q">How should it be sold?</legend>
           <label class="opt"><input type="radio" name="sale_type" value="auction"> Silent auction</label>
           <label class="opt"><input type="radio" name="sale_type" value="fixed"> Fixed price</label>
           <label class="opt"><input type="radio" name="sale_type" value="either" checked> Either, you decide</label>
           <span class="err" data-for="sale_type"></span>
-        </div>
+        </fieldset>
         <label><span><span id="priceLabel">Suggested price or minimum bid (€)</span> <span class="hint">optional. Leave empty if you’d like us to suggest one.</span></span>
-          <input name="price" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 80">
+          <input name="price" type="text" inputmode="decimal" maxlength="16" placeholder="e.g. 80 or 1.000">
           <span class="err" data-for="price"></span>
         </label>
-        <div class="choices inline">
-          <span class="q">Can we show it in the online catalogue, with your name?</span>
+        <fieldset class="choices inline">
+          <legend class="q">Can we show it in the online catalogue, with your name?</legend>
           <div class="opts">
             <label class="opt"><input type="radio" name="in_catalogue" value="yes" checked> Yes</label>
             <label class="opt"><input type="radio" name="in_catalogue" value="no"> No</label>
           </div>
           <span class="err" data-for="in_catalogue"></span>
-        </div>
+        </fieldset>
       </fieldset>
 
       <fieldset>
         <legend>Practical</legend>
-        <div class="choices">
-          <span class="q">How will the work get to Amsterdam?</span>
+        <fieldset class="choices">
+          <legend class="q">How will the work get to Amsterdam?</legend>
           <label class="opt"><input type="radio" name="delivery" value="bring"> I’ll bring it or drop it off</label>
           <label class="opt"><input type="radio" name="delivery" value="pickup"> I’d need help: a pickup or a parcel</label>
           <label class="opt"><input type="radio" name="delivery" value="unsure"> Not sure yet</label>
           <span class="err" data-for="delivery"></span>
-        </div>
-        <div class="choices inline">
-          <span class="q">Are you coming to the party on 9 January?</span>
+        </fieldset>
+        <fieldset class="choices inline">
+          <legend class="q">Are you coming to the party on 9 January?</legend>
           <div class="opts">
             <label class="opt"><input type="radio" name="attending" value="yes"> Yes</label>
             <label class="opt"><input type="radio" name="attending" value="maybe"> Maybe</label>
             <label class="opt"><input type="radio" name="attending" value="no"> No</label>
           </div>
           <span class="err" data-for="attending"></span>
-        </div>
+        </fieldset>
         <label><span>Anything else? <span class="hint">optional</span></span>
           <textarea name="notes" maxlength="2000" style="min-height:80px"></textarea>
           <span class="err" data-for="notes"></span>
@@ -225,7 +231,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 18
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../auction/config.js";
 const ENDPOINT = window.OPEN_CALL_ENDPOINT || `${SUPABASE_URL}/functions/v1/submit-work`;
 const MAX_PHOTOS = 5, MAX_SIDE = 2000, QUALITY = 0.86;
-const KEEP = ["artist_name", "email", "instagram", "city"];
+const KEEP = ["artist_name", "email", "instagram", "city", "artist_bio"];
 const STORE = "openCallArtist";
 
 const f = document.getElementById("f");
@@ -317,6 +323,12 @@ for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e) => { e.pre
 drop.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
 
 // ── Errors ─────────────────────────────────────────────────────────
+// Every error message gets an id and is linked to its field(s), so screen readers read it out.
+f.querySelectorAll(".err[data-for]").forEach((span) => {
+  span.id = `e-${span.dataset.for}`;
+  span.setAttribute("aria-live", "polite");
+  f.querySelectorAll(`[name="${span.dataset.for}"]`).forEach((el) => el.setAttribute("aria-describedby", span.id));
+});
 function setErr(name, msg) {
   const span = f.querySelector(`.err[data-for="${name}"]`);
   if (span) span.textContent = msg || "";

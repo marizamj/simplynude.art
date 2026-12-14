@@ -5,8 +5,10 @@ import { buildArtistEmail, buildTeamEmail, type EmailConfig, send, type SendResu
 
 export type Deps = {
   checkDomain: DomainChecker;
-  /** Submissions in the last hour from this email and from this IP. */
-  countRecent: (email: string, ipHash: string) => Promise<{ byEmail: number; byIp: number }>;
+  /** Submissions in the last hour: from this email, from this IP, and in total. */
+  countRecent: (email: string, ipHash: string) => Promise<{ byEmail: number; byIp: number; total: number }>;
+  /** Confirmation emails in the last 24 h: to this address, and in total. */
+  countConfirmations: (email: string) => Promise<{ toEmail: number; total: number }>;
   uploadPhoto: (path: string, p: Photo) => Promise<void>;
   removePhotos: (paths: string[]) => Promise<void>;
   insert: (row: Submission & { id: string; photos: string[]; ip_hash: string }) => Promise<void>;
@@ -17,10 +19,16 @@ export type Deps = {
   allowedOrigins: string[];
   ipSalt: string;
   newId?: () => string;
+  retryDelayMs?: number;
 };
 
 export const LIMIT_PER_EMAIL_PER_HOUR = 10;
 export const LIMIT_PER_IP_PER_HOUR = 20;
+// The IP comes from a header that can be faked, so also cap everything together.
+export const LIMIT_TOTAL_PER_HOUR = 60;
+// Confirmations go to an address anyone can type in: one per address per day, and few overall.
+export const CONFIRMATIONS_PER_EMAIL_PER_DAY = 1;
+export const CONFIRMATIONS_TOTAL_PER_DAY = 40;
 const MAX_BODY = 30 * 1024 * 1024;
 
 async function sha256(s: string) {
@@ -28,20 +36,36 @@ async function sha256(s: string) {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const show = (r: SendResult) => (r.status === "sent" ? "sent" : `${r.status}: ${r.detail ?? ""}`.slice(0, 400));
+const show = (r: SendResult) =>
+  (r.status === "sent" ? (r.detail?.startsWith("without photos") ? `sent ${r.detail}` : "sent") : `${r.status}: ${r.detail ?? ""}`).slice(0, 400);
 
 export async function sendEmails(deps: Deps, id: string, s: Submission, photos: Photo[]) {
-  const team = await send(
-    deps.email,
-    deps.email.emailFrom ?? TEST_FROM,
-    deps.email.teamTo,
-    s.email,
-    buildTeamEmail(deps.email, s, photos, id),
-    deps.fetch,
-  );
-  const artist: SendResult = deps.email.emailFrom
-    ? await send(deps.email, deps.email.emailFrom, s.email, deps.email.teamTo, buildArtistEmail(deps.email, s), deps.fetch)
-    : { status: "skipped", detail: "EMAIL_FROM not set (needs a verified domain)" };
+  const from = deps.email.emailFrom ?? TEST_FROM;
+  let team = await send(deps.email, from, deps.email.teamTo, s.email, buildTeamEmail(deps.email, s, photos, id), deps.fetch, deps.retryDelayMs);
+  // If it failed with photos attached (too large, odd file), send the details without them, so nothing goes unnoticed.
+  if (team.status === "failed" && photos.length) {
+    const fallback = await send(
+      deps.email, from, deps.email.teamTo, s.email,
+      buildTeamEmail(deps.email, s, photos, id, {
+        attach: false,
+        note: "The email with photos attached couldn't be sent, so here are the details without them. The photos are in Supabase Storage.",
+      }),
+      deps.fetch, deps.retryDelayMs,
+    );
+    if (fallback.status === "sent") team = { status: "sent", detail: `without photos (first try: ${team.detail})` };
+  }
+
+  let artist: SendResult;
+  if (!deps.email.emailFrom) {
+    artist = { status: "skipped", detail: "EMAIL_FROM not set (needs a verified domain)" };
+  } else {
+    let c: { toEmail: number; total: number } | null = null;
+    try { c = await deps.countConfirmations(s.email); } catch (e) { console.error("countConfirmations failed", e); }
+    if (!c) artist = { status: "skipped", detail: "couldn't check confirmation limit" };
+    else if (c.toEmail >= CONFIRMATIONS_PER_EMAIL_PER_DAY) artist = { status: "skipped", detail: "already confirmed to this address today" };
+    else if (c.total >= CONFIRMATIONS_TOTAL_PER_DAY) artist = { status: "skipped", detail: "daily confirmation limit reached" };
+    else artist = await send(deps.email, deps.email.emailFrom, s.email, deps.email.teamTo, buildArtistEmail(deps.email), deps.fetch, deps.retryDelayMs);
+  }
   await deps.saveEmailStatus(id, show(team), show(artist));
 }
 
@@ -97,7 +121,7 @@ export function createHandler(deps: Deps) {
     const ipHash = await sha256(deps.ipSalt + ip);
     try {
       const recent = await deps.countRecent(v.value.email, ipHash);
-      if (recent.byEmail >= LIMIT_PER_EMAIL_PER_HOUR || recent.byIp >= LIMIT_PER_IP_PER_HOUR) {
+      if (recent.byEmail >= LIMIT_PER_EMAIL_PER_HOUR || recent.byIp >= LIMIT_PER_IP_PER_HOUR || recent.total >= LIMIT_TOTAL_PER_HOUR) {
         return json(429, { ok: false, message: "That's a lot of submissions in a short time. Please wait a bit, or email us directly." });
       }
     } catch (e) {
