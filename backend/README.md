@@ -99,3 +99,30 @@ npm install                 # test deps (postgres client, supabase-js types)
 ```
 
 The tests need a local Postgres 15+ (they create the `anon`, `authenticated` and `service_role` roles the way Supabase does) and Deno (`npx deno`). Email and SMS providers are faked in tests. Nothing is sent.
+
+## Open call (artist submissions)
+
+`fundraiser/open-call/` is a form where artists submit a work: their details, 1–5 photos (shrunk in the browser to 2000 px), title, medium, size, how it should be sold, catalogue yes/no, how it gets to Amsterdam, and whether they're coming. One form per work; the artist's own details are remembered for the next one.
+
+- **`submit-work` edge function** validates everything (same name/email checks as bids, real image types only, honeypot, max 10 per email and 20 per IP per hour), stores the photos in the **private** `submissions` bucket and a row in the private `submissions` table, then emails the team.
+- **Team email** goes to `SUBMISSIONS_TO` (default mayak.art.group@gmail.com) with the photos attached. **Reply-To is the artist**, so you can answer straight from your inbox.
+- **Artist confirmation** is sent only when `EMAIL_FROM` is set, because that needs a verified domain in Resend. Without it the team email comes from `onboarding@resend.dev`, which Resend only delivers to the address of your Resend account.
+- Every submission is saved even if email fails. `team_email` / `artist_email` on the row say `sent`, `failed: …` or `skipped: …`.
+
+Secrets (dashboard → Edge Functions → Secrets, or `supabase secrets set`):
+
+| Secret | |
+|---|---|
+| `RESEND_API_KEY` | required for email |
+| `EMAIL_FROM` | once simplynude.art is verified in Resend, e.g. `Nadia's benefit auction <auction@simplynude.art>` |
+| `SUBMISSIONS_TO` | optional, default mayak.art.group@gmail.com |
+| `OPEN_CALL_ORIGINS` | optional, default `https://simplynude.art,https://www.simplynude.art,https://marizamj.github.io` |
+
+Deploy: `supabase functions deploy submit-work` (config.toml turns off JWT checks for it).
+
+**Going through submissions** (SQL editor):
+```sql
+select created_at, artist_name, email, title, medium, size, sale_type, price, delivery, attending, status, team_email
+from submissions order by created_at desc;
+```
+Photos are in Storage → `submissions` → `<submission id>/`. Mark a work with `update submissions set status = 'accepted' where id = '…';` (or `declined` / `withdrawn`), and once it's in the auction, set `lot_id` to its `artworks.id`.
