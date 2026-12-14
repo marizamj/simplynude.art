@@ -2,7 +2,7 @@
 import { assert, assertEquals } from "./assert.ts";
 import { createHandler, type Deps, LIMIT_PER_EMAIL_PER_HOUR, LIMIT_TOTAL_PER_HOUR } from "../supabase/functions/submit-work/core.ts";
 import { fileName, buildTeamEmail, buildArtistEmail, pickAttachments } from "../supabase/functions/submit-work/lib/email.ts";
-import { parseEuro, sniffImage, validateArtistName, type Photo, type Submission } from "../supabase/functions/submit-work/lib/validate.ts";
+import { looksLikeFormula, parseEuro, sanitize, sniffImage, validateArtistName, type Photo, type Submission } from "../supabase/functions/submit-work/lib/validate.ts";
 import type { DomainChecker } from "../supabase/functions/place-bid/lib/validate.ts";
 
 const dns: DomainChecker = async (d) => (["gmail.com", "example.nl"].includes(d) ? "exists" : "missing");
@@ -11,19 +11,17 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 
 type World = {
   rows: Record<string, unknown>[];
-  files: Map<string, Uint8Array>;
   mails: { from: string; to: string[]; reply_to: string; subject: string; attachments?: unknown[] }[];
   status: Record<string, [string, string]>;
   pending: Promise<unknown>[];
   recent: { byEmail: number; byIp: number; total: number };
   confirmations: { toEmail: number; total: number };
   failInsert: boolean;
-  failUpload?: string;
   resendStatus: (body: Record<string, unknown>) => number;
 };
 
 function setup(over: Partial<Deps> = {}) {
-  const w: World = { rows: [], files: new Map(), mails: [], status: {}, pending: [], recent: { byEmail: 0, byIp: 0, total: 0 }, confirmations: { toEmail: 0, total: 0 }, failInsert: false, resendStatus: () => 200 };
+  const w: World = { rows: [], mails: [], status: {}, pending: [], recent: { byEmail: 0, byIp: 0, total: 0 }, confirmations: { toEmail: 0, total: 0 }, failInsert: false, resendStatus: () => 200 };
   const fakeFetch = (async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
     w.mails.push(body);
@@ -36,11 +34,6 @@ function setup(over: Partial<Deps> = {}) {
     countRecent: async () => w.recent,
     countConfirmations: async () => w.confirmations,
     retryDelayMs: 0,
-    uploadPhoto: async (path, p) => {
-      if (w.failUpload === path) throw new Error("storage down");
-      w.files.set(path, p.bytes);
-    },
-    removePhotos: async (paths) => paths.forEach((p) => w.files.delete(p)),
     insert: async (row) => {
       if (w.failInsert) throw new Error("db down");
       w.rows.push(row);
@@ -75,7 +68,7 @@ function req(fields: Record<string, string>, photos: Uint8Array[] = [JPG], origi
   });
 }
 
-Deno.test("submit: valid submission is saved, photos stored, team emailed with attachments", async () => {
+Deno.test("submit: valid submission is saved (text only), team emailed with the photos attached", async () => {
   const { w, handler } = setup();
   const r = await handler(req(good(), [JPG, PNG]));
   assertEquals(r.status, 200);
@@ -90,9 +83,9 @@ Deno.test("submit: valid submission is saved, photos stored, team emailed with a
   assertEquals(row.description, "Hand pressed.\n\nEdition of 10.");
   assertEquals(row.notes, null);
   assertEquals(row.artist_bio, "Textile artist.\nWorks on silk.");
-  assertEquals(row.photos, ["id-1/1.jpg", "id-1/2.png"]);
+  assertEquals(row.photo_count, 2);
+  assert(!("photos" in row), "photos are not stored");
   assert(typeof row.ip_hash === "string" && (row.ip_hash as string).length === 64 && !(row.ip_hash as string).includes("1.2.3.4"));
-  assertEquals([...w.files.keys()], ["id-1/1.jpg", "id-1/2.png"]);
 
   await Promise.all(w.pending);
   assertEquals(w.mails.length, 1, "no EMAIL_FROM → only the team email");
@@ -135,9 +128,8 @@ Deno.test("submit: missing and bad fields get one message each, nothing saved", 
     assert(errors[k], `expected an error for ${k}`);
   }
   assertEquals(errors.email, "Did you mean anna@gmail.com?");
-  assertEquals(errors.artist_name, "Please use only letters, numbers, spaces and simple punctuation.");
+  assertEquals(errors.artist_name, "Please enter your name.", "<script> is stripped, leaving nothing");
   assertEquals(w.rows.length, 0);
-  assertEquals(w.files.size, 0);
 });
 
 Deno.test("submit: photos are required, limited to 5, and must really be images", async () => {
@@ -165,20 +157,12 @@ Deno.test("submit: rate limited per email / IP", async () => {
   assertEquals(w.rows.length, 0);
 });
 
-Deno.test("submit: if saving fails, uploaded photos are removed", async () => {
+Deno.test("submit: if saving fails, the artist is told and nothing is emailed", async () => {
   const { w, handler } = setup();
   w.failInsert = true;
   assertEquals((await handler(req(good(), [JPG, JPG]))).status, 503);
-  assertEquals(w.files.size, 0);
+  await Promise.all(w.pending);
   assertEquals(w.mails.length, 0);
-});
-
-Deno.test("submit: if one photo upload fails, the others are removed and nothing is saved", async () => {
-  const { w, handler } = setup();
-  w.failUpload = "id-1/2.png";
-  assertEquals((await handler(req(good(), [JPG, PNG, JPG]))).status, 503);
-  assertEquals(w.files.size, 0);
-  assertEquals(w.rows.length, 0);
 });
 
 Deno.test("submit: odd field names can't confuse the parser", async () => {
@@ -252,7 +236,7 @@ Deno.test("team email: if the email with photos fails, the details are sent with
   await handler(req(good(), [JPG, PNG])); await Promise.all(w.pending);
   const last = w.mails.at(-1) as unknown as { attachments: unknown[]; text: string };
   assertEquals(last.attachments.length, 0);
-  assert(last.text.includes("couldn't be sent") && last.text.includes("Storage"));
+  assert(last.text.includes("couldn't be sent") && last.text.includes("ask the artist"));
   assert(w.status["id-1"][0].startsWith("sent without photos"));
 });
 
@@ -272,14 +256,15 @@ Deno.test("attachments: only what fits in one email; the rest is mentioned", () 
   const s = { ...({} as Submission), artist_name: "A B", title: "T", email: "a@b.nl", medium: "m", size: "s", sale_type: "auction", price: null, in_catalogue: true, delivery: "bring", attending: "yes" } as Submission;
   const m = buildTeamEmail({ teamTo: "t", eventTitle: "T" }, s, [big(20 * 1024 * 1024), big(20 * 1024 * 1024)], "abc");
   assertEquals(m.attachments.length, 1);
-  assert(m.text.includes("1 more is in Supabase Storage → submissions → abc/"));
+  assert(m.text.includes("1 more didn't fit in this email; please ask the artist for it."));
 });
 
 Deno.test("artist name: studio names and pseudonyms pass, links and markup don't", () => {
   for (const ok of ["Studio 54", "MAYAK & co", "Anna (Ann) Smith", "Collective #3", "R2-D2 Prints", "Zoë O’Neill", "Анна Иванова", "陈 静"]) {
     assertEquals(validateArtistName(ok), ok, ok);
   }
-  for (const bad of ["", "5", "<b>Anna</b>", "Anna http://x.y", "www.spam.com", "buy pills at cheap.com", "Anna; DROP"]) {
+  assertEquals(validateArtistName("<b>Anna</b>"), "Anna", "tags are stripped, the name stays");
+  for (const bad of ["", "5", "<script></script>", "Anna http://x.y", "www.spam.com", "buy pills at cheap.com", "Anna; DROP"]) {
     assert(typeof validateArtistName(bad) === "object", `should reject ${JSON.stringify(bad)}`);
   }
 });
@@ -315,6 +300,53 @@ Deno.test("email: attachment names are safe; HTML is escaped", () => {
   assert(!m.html.includes("<script>") && m.html.includes("&lt;script&gt;"));
   assert(m.text.includes("Suggested price / minimum bid: €50"));
   assert(m.text.includes("About the artist: Bio <i>x</i>") && m.html.includes("Bio &lt;i&gt;x&lt;/i&gt;"));
+});
+
+Deno.test("photos: over 4 MB refused; 5 × 4 MB always fit in one email", async () => {
+  const { handler } = setup();
+  const big = new Uint8Array(4 * 1024 * 1024 + 1); big.set(JPG);
+  assert((await (await handler(req(good(), [big]))).json()).errors.photos.includes("under 4 MB"));
+  const max = (): Photo => ({ bytes: new Uint8Array(4 * 1024 * 1024), type: "image/jpeg", ext: "jpg" });
+  assertEquals(pickAttachments([max(), max(), max(), max(), max()]).length, 5);
+});
+
+Deno.test("sanitize: tags, control and direction-trick characters are removed before saving", async () => {
+  assertEquals(sanitize("Tide<script>alert(1)</script>"), "Tidealert(1)");
+  assertEquals(sanitize("<scr<b>ipt>x"), "x");
+  assertEquals(sanitize("<img src=x onerror=alert(1)>Anna"), "Anna");
+  assertEquals(sanitize("a\u202Egnp.exe"), "agnp.exe", "right-to-left override removed");
+  assertEquals(sanitize("zero\u200Bwidth\u0000\u0007"), "zerowidth");
+  assertEquals(sanitize("love <3 and 2 < 5 > 1"), "love <3 and 2 < 5 > 1", "plain < and > stay");
+  assertEquals(sanitize("नमस्ते \u200D👩\u200D🎨"), "नमस्ते \u200D👩\u200D🎨", "joiners kept");
+  assertEquals(sanitize("Cafe\u0301"), "Café", "NFC");
+
+  const { w, handler } = setup();
+  const r = await handler(req({ ...good(), title: "Tide <b onmouseover=x>II</b>", description: "Line 1\u202E\n<iframe src=//evil>\nLine 2", medium: "silk\u0000" }));
+  assertEquals(r.status, 200);
+  assertEquals(w.rows[0].title, "Tide II");
+  assertEquals(w.rows[0].description, "Line 1\n\nLine 2");
+  assertEquals(w.rows[0].medium, "silk");
+});
+
+Deno.test("formula injection: refused in every text field", async () => {
+  for (const f of ["=HYPERLINK(\"http://x\")", " =1+1", "+SUM(A1)", "-cmd(1)", "@IMPORTXML(x)"]) assert(looksLikeFormula(f), f);
+  for (const ok of ["@anna.prints", "+31 6 1234", "- edition of 10", "80", "A = B"]) assert(!looksLikeFormula(ok), ok);
+  const { w, handler } = setup();
+  for (const k of ["title", "medium", "instagram", "description", "notes", "artist_bio", "artist_name"]) {
+    const r = await handler(req({ ...good(), [k]: "=HYPERLINK(\"http://evil\",\"click\")" }));
+    assertEquals(r.status, 422, k);
+    assert((await r.json()).errors[k], k);
+  }
+  assertEquals(w.rows.length, 0);
+});
+
+Deno.test("body size: enforced while reading, even without a Content-Length", async () => {
+  const { w, handler } = setup();
+  const big = new Uint8Array(22 * 1024 * 1024);
+  const stream = new ReadableStream({ start(c) { for (let i = 0; i < big.length; i += 1 << 20) c.enqueue(big.subarray(i, i + (1 << 20))); c.close(); } });
+  const r = await handler(new Request("https://x", { method: "POST", body: stream, headers: { "content-type": "multipart/form-data; boundary=x" } }));
+  assertEquals(r.status, 413);
+  assertEquals(w.rows.length, 0);
 });
 
 Deno.test("sniffImage: recognises jpg/png/webp only", () => {

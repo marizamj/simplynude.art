@@ -1,6 +1,6 @@
 // Supabase Edge Function: POST /functions/v1/submit-work (multipart/form-data)
-// Saves an open-call submission (row in `submissions`, photos in the private `submissions` bucket)
-// and emails it to the team.
+// Saves an open-call submission (text only, in the private `submissions` table) and emails it to the
+// team with the photos attached. Photos are not stored: the email is their only copy.
 // Env (set with `supabase secrets set` or in the dashboard):
 //   RESEND_API_KEY   required for email; without it submissions are only saved
 //   EMAIL_FROM       optional, e.g. "Nadia's benefit auction <auction@simplynude.art>" — needs a verified
@@ -19,7 +19,6 @@ import { emailConfigFromEnv } from "./lib/email.ts";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
-const BUCKET = "submissions";
 
 const origins = (Deno.env.get("OPEN_CALL_ORIGINS") ??
   "https://simplynude.art,https://www.simplynude.art,https://marizamj.github.io")
@@ -41,14 +40,6 @@ const handler = createHandler({
     const [a, b] = await Promise.all([q().eq("email", email), q()]);
     for (const r of [a, b]) if (r.error) throw r.error;
     return { toEmail: a.count ?? 0, total: b.count ?? 0 };
-  },
-  uploadPhoto: async (path, p) => {
-    const { error } = await admin.storage.from(BUCKET).upload(path, p.bytes, { contentType: p.type, upsert: false });
-    if (error) throw error;
-  },
-  removePhotos: async (paths) => {
-    const { error } = await admin.storage.from(BUCKET).remove(paths);
-    if (error) throw error;
   },
   insert: async (row) => {
     const { error } = await admin.from("submissions").insert(row);

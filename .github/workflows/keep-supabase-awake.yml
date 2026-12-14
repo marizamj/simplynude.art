@@ -1,0 +1,30 @@
+# Supabase pauses free projects after a week with too little database activity.
+# This reads one row through the public API every 3 days, so the open call and the
+# auction stay online over quiet weeks. It uses the public (anon) key from the site's
+# config, which can only read what the website already shows.
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: "17 6 */3 * *" # every 3 days, 06:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: fundraiser/auction/config.js
+          sparse-checkout-cone-mode: false
+      - name: Query the database
+        run: |
+          url=$(grep -oE 'SUPABASE_URL = "[^"]+"' fundraiser/auction/config.js | cut -d'"' -f2)
+          key=$(grep -oE 'SUPABASE_ANON_KEY = "[^"]+"' fundraiser/auction/config.js | cut -d'"' -f2)
+          test -n "$url" && test -n "$key" || { echo "Couldn't read the Supabase URL/key from config.js"; exit 1; }
+          # A real database query (not just the API gateway), so it counts as activity.
+          code=$(curl -sS -o body.json -w '%{http_code}' --retry 3 --retry-delay 10 \
+            "$url/rest/v1/settings?select=id&limit=1" -H "apikey: $key" -H "Authorization: Bearer $key")
+          echo "HTTP $code: $(head -c 200 body.json)"
+          test "$code" = 200 || { echo "::error::Supabase didn't answer. If the project is paused, restore it in the Supabase dashboard."; exit 1; }

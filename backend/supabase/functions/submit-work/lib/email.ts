@@ -1,5 +1,6 @@
 // Emails for open-call submissions, sent with Resend.
 // Team email: every submission, with the photos attached and Reply-To set to the artist.
+// This email is the ONLY copy of the photos: they are not stored anywhere else.
 // Artist email: a short confirmation, only once EMAIL_FROM is set (it needs a verified domain;
 // without one Resend only delivers to the account owner's own address).
 import type { Photo, Submission } from "./validate.ts";
@@ -62,9 +63,10 @@ export function rows(s: Submission): [string, string][] {
 }
 
 // Resend allows 40 MB per email including base64 overhead (×4/3); stay well under it.
+// With MAX_PHOTO_BYTES = 4 MB, all 5 photos always fit; this is a safety net.
 export const ATTACH_BUDGET_BYTES = 25 * 1024 * 1024;
 
-/** Which photos fit in one email, in order; the rest stay in Storage only. */
+/** Which photos fit in one email, in order. Photos aren't stored, so any left out are named in the email. */
 export function pickAttachments(photos: Photo[], budget = ATTACH_BUDGET_BYTES) {
   const out: { photo: Photo; index: number }[] = [];
   let used = 0;
@@ -83,7 +85,7 @@ export function buildTeamEmail(cfg: EmailConfig, s: Submission, photos: Photo[],
   const picked = opts.attach === false ? [] : pickAttachments(photos);
   const left = photos.length - picked.length;
   const photoLine = (picked.length ? `${picked.length} photo${picked.length === 1 ? "" : "s"} attached.` : "No photos attached.") +
-    (left ? ` ${left} more ${left === 1 ? "is" : "are"} in Supabase Storage → submissions → ${id}/.` : "");
+    (left ? ` ${left} more didn't fit in this email; please ask the artist for ${left === 1 ? "it" : "them"}.` : "");
   const note = opts.note ? `${opts.note}\n\n` : "";
   const text = note + r.map(([k, v]) => `${k}: ${v}`).join("\n") +
     `\n\n${photoLine} Reply to this email to answer the artist.\nSubmission id: ${id}\n`;

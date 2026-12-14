@@ -23,17 +23,45 @@ export type Submission = {
 export type Photo = { bytes: Uint8Array; type: "image/jpeg" | "image/png" | "image/webp"; ext: "jpg" | "png" | "webp" };
 
 export const MAX_PHOTOS = 5;
-export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+// The browser shrinks photos to ~0.3–0.8 MB, so 4 MB is plenty, and 5 × 4 MB always fits in one email.
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
 export type SubmissionResult =
   | { ok: true; value: Submission; photos: Photo[] }
   | { ok: false; errors: Record<string, string> };
 
-const clean = (s: unknown) => (typeof s === "string" ? s.normalize("NFC").replace(/\s+/g, " ").trim() : "");
+// ── Sanitising ────────────────────────────────────────────────────────
+// Every text value is cleaned before it's saved or emailed:
+//  - control characters and invisible "trick" characters (zero-width spaces, text-direction
+//    overrides that make text display reversed or out of order) are removed;
+//  - anything that looks like an HTML tag is removed, so stored text is safe even for a tool
+//    that forgets to escape it (the email and the site escape it anyway);
+//  - Unicode is normalised (NFC), so "é" is always stored the same way.
+// Joiners U+200C/U+200D are kept: some scripts and emoji need them.
+const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+const TAG = /<\/?[a-z!?][^<>]*>/gi;
+
+export function sanitize(raw: string): string {
+  let s = raw.normalize("NFC").replace(INVISIBLE, "");
+  // Repeat: removing one tag can join the pieces of another ("<scr<b>ipt>").
+  for (let prev = ""; prev !== s;) { prev = s; s = s.replace(TAG, ""); }
+  return s;
+}
+
+/**
+ * Spreadsheet formula injection: if the table is exported to CSV and opened in Excel or
+ * Google Sheets, a cell starting with "=" (or "+", "-", "@" followed by a function call)
+ * runs as a formula. Such values are refused rather than silently changed.
+ */
+export function looksLikeFormula(s: string): boolean {
+  return /^\s*=/.test(s) || /^\s*[+\-@]\s*[A-Za-z_][A-Za-z0-9_.]*\s*\(/.test(s);
+}
+
+const clean = (s: unknown) => (typeof s === "string" ? sanitize(s).replace(/\s+/g, " ").trim() : "");
 // Multi-line text: keep line breaks, trim each line, collapse 3+ blank lines.
 const cleanText = (s: unknown) =>
   typeof s === "string"
-    ? s.normalize("NFC").replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n")
+    ? sanitize(s.replace(/\r\n?/g, "\n")).split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n")
       .replace(/\n{3,}/g, "\n\n").trim()
     : "";
 
@@ -57,7 +85,7 @@ export function validateArtistName(raw: unknown): string | { error: string } {
   const name = clean(raw);
   if (name.length < 2 || name.length > 100) return { error: "Please enter your name." };
   if (!/\p{L}/u.test(name)) return { error: "Please enter your name." };
-  if (!ARTIST_OK.test(name)) return { error: "Please use only letters, numbers, spaces and simple punctuation." };
+  if (!ARTIST_OK.test(name) || looksLikeFormula(name)) return { error: "Please use only letters, numbers, spaces and simple punctuation." };
   if (LOOKS_LIKE_LINK.test(name)) return { error: "Please enter just your name. Your website can go in the Instagram/website field." };
   return name;
 }
@@ -104,10 +132,15 @@ export async function validateSubmission(
     errors.email = email.error.includes("still check") ? "Please use an email address you check regularly." : email.error;
   }
 
+  const FORMULA_MSG = "Please don't start with “=” (it can be read as a spreadsheet formula).";
   const text = (key: string, max: number, required: string | null) => {
     const v = clean(fields[key]);
     if (!v) {
       if (required) errors[key] = required;
+      return null;
+    }
+    if (looksLikeFormula(v)) {
+      errors[key] = FORMULA_MSG;
       return null;
     }
     if (v.length > max) {
@@ -118,6 +151,10 @@ export async function validateSubmission(
   };
   const longText = (key: string, max: number) => {
     const v = cleanText(fields[key]);
+    if (looksLikeFormula(v)) {
+      errors[key] = FORMULA_MSG;
+      return null;
+    }
     if (v.length > max) {
       errors[key] = `Please keep this under ${max} characters.`;
       return null;
@@ -162,7 +199,7 @@ export async function validateSubmission(
   else {
     for (const f of files) {
       if (f.size > MAX_PHOTO_BYTES) {
-        errors.photos = "One of the photos is too large. Please use photos under 8 MB.";
+        errors.photos = "One of the photos is too large. Please use photos under 4 MB.";
         break;
       }
       const bytes = await f.bytes();

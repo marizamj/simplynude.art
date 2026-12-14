@@ -9,9 +9,8 @@ export type Deps = {
   countRecent: (email: string, ipHash: string) => Promise<{ byEmail: number; byIp: number; total: number }>;
   /** Confirmation emails in the last 24 h: to this address, and in total. */
   countConfirmations: (email: string) => Promise<{ toEmail: number; total: number }>;
-  uploadPhoto: (path: string, p: Photo) => Promise<void>;
-  removePhotos: (paths: string[]) => Promise<void>;
-  insert: (row: Submission & { id: string; photos: string[]; ip_hash: string }) => Promise<void>;
+  // Photos are NOT stored: they're only attached to the team email. The row keeps the text and a photo count.
+  insert: (row: Submission & { id: string; photo_count: number; ip_hash: string }) => Promise<void>;
   saveEmailStatus: (id: string, team: string, artist: string) => Promise<void>;
   email: EmailConfig;
   fetch: typeof fetch;
@@ -29,7 +28,29 @@ export const LIMIT_TOTAL_PER_HOUR = 60;
 // Confirmations go to an address anyone can type in: one per address per day, and few overall.
 export const CONFIRMATIONS_PER_EMAIL_PER_DAY = 1;
 export const CONFIRMATIONS_TOTAL_PER_DAY = 40;
-const MAX_BODY = 30 * 1024 * 1024;
+// 5 photos × 4 MB, plus the text fields.
+const MAX_BODY = 21 * 1024 * 1024;
+
+async function readLimited(req: Request, max: number): Promise<Uint8Array<ArrayBuffer> | "too_large"> {
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return "too_large";
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.byteLength; }
+  return out;
+}
 
 async function sha256(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -42,13 +63,14 @@ const show = (r: SendResult) =>
 export async function sendEmails(deps: Deps, id: string, s: Submission, photos: Photo[]) {
   const from = deps.email.emailFrom ?? TEST_FROM;
   let team = await send(deps.email, from, deps.email.teamTo, s.email, buildTeamEmail(deps.email, s, photos, id), deps.fetch, deps.retryDelayMs);
-  // If it failed with photos attached (too large, odd file), send the details without them, so nothing goes unnoticed.
+  // If it failed with photos attached, send the details without them, so the submission isn't missed.
+  // The photos aren't kept anywhere, so the note says to ask the artist for them.
   if (team.status === "failed" && photos.length) {
     const fallback = await send(
       deps.email, from, deps.email.teamTo, s.email,
       buildTeamEmail(deps.email, s, photos, id, {
         attach: false,
-        note: "The email with photos attached couldn't be sent, so here are the details without them. The photos are in Supabase Storage.",
+        note: "The email with the photos attached couldn't be sent, so here are the details without them. Please ask the artist to email the photos.",
       }),
       deps.fetch, deps.retryDelayMs,
     );
@@ -95,9 +117,15 @@ export function createHandler(deps: Deps) {
       return json(400, { ok: false, message: "Invalid request" });
     }
 
+    // Read the body with a hard size cap. Content-Length can be missing or wrong (chunked uploads),
+    // so count the bytes as they arrive instead of trusting the header.
+    const body = await readLimited(req, MAX_BODY);
+    if (body === "too_large") {
+      return json(413, { ok: false, message: "The photos are too large together. Please use fewer or smaller photos." });
+    }
     let form: FormData;
     try {
-      form = await req.formData();
+      form = await new Response(body, { headers: { "content-type": req.headers.get("content-type")! } }).formData();
     } catch {
       return json(400, { ok: false, message: "Invalid request" });
     }
@@ -130,17 +158,10 @@ export function createHandler(deps: Deps) {
     }
 
     const id = deps.newId ? deps.newId() : crypto.randomUUID();
-    const paths = v.photos.map((p, i) => `${id}/${i + 1}.${p.ext}`);
     try {
-      // Upload in parallel: with 5 photos this is the slowest part of a submission.
-      const ups = await Promise.allSettled(v.photos.map((p, i) => deps.uploadPhoto(paths[i], p)));
-      const failed = ups.find((u) => u.status === "rejected");
-      if (failed) throw (failed as PromiseRejectedResult).reason;
-      await deps.insert({ ...v.value, id, photos: paths, ip_hash: ipHash });
+      await deps.insert({ ...v.value, id, photo_count: v.photos.length, ip_hash: ipHash });
     } catch (e) {
       console.error("saving submission failed", e);
-      // Remove whatever did get uploaded (removing a missing path is harmless).
-      await deps.removePhotos(paths).catch((err) => console.error("cleanup failed", err));
       return json(503, { ok: false, message: "Something went wrong on our side. Please try again in a moment." });
     }
 
