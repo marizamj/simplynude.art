@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open call: donate a work to Nadia’s benefit auction</title>
+<meta name="description" content="Artists: donate a work for Nadia’s benefit auction in Amsterdam on 9 January. Any medium. Deadline 3 January.">
+<link rel="canonical" href="https://simplynude.art/fundraiser/open-call/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://simplynude.art/fundraiser/open-call/">
+<meta property="og:title" content="Open call: donate a work to Nadia’s benefit auction">
+<meta property="og:description" content="Any medium. Silent auction and fixed-price sales in Amsterdam on 9 January. Deadline 3 January.">
+<meta property="og:image" content="https://simplynude.art/fundraiser/img/hero.jpg">
+<link rel="icon" href="../../assets/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://tprqltekorczjfqbakjt.supabase.co" crossorigin>
+<link rel="stylesheet" href="../auction/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400&amp;display=swap">
+<style>
+[hidden] { display: none !important; }
+.page { max-width: 760px; margin: 0 auto; padding: 56px 24px 72px; }
+.eyebrow { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.page h1 { font-size: 48px; letter-spacing: -.01em; margin: 14px 0 20px; }
+.intro { font-family: Literata, Georgia, serif; font-size: 19px; line-height: 1.65; color: var(--ink2); margin: 0 0 28px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; }
+.facts div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.facts dt { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.facts dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.how { margin: 0 0 40px; padding-left: 20px; line-height: 1.6; color: var(--ink2); }
+.how li { margin: 0 0 8px; }
+fieldset { border: 0; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+legend { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 24px; padding: 0; margin: 0 0 14px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 28px 24px; }
+.card form { gap: 30px; }
+.hint { font-weight: 400; color: var(--mute); font-size: 14px; }
+textarea { font: inherit; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; min-height: 110px; resize: vertical; }
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+textarea[aria-invalid=true] { border-color: var(--warn); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choices .q { font-weight: 500; font-size: 15px; }
+fieldset.choices { gap: 8px; }
+fieldset.choices > legend.q { font-family: Inter, system-ui, sans-serif; font-size: 15px; margin: 0 0 8px; }
+.choices label.opt { flex-direction: row; align-items: center; gap: 10px; font-weight: 400; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; }
+.choices label.opt:has(input:checked) { border-color: var(--accent); background: #EEF5F4; }
+.choices.inline .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices.inline label.opt { flex: 1 1 0; justify-content: center; min-width: 90px; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none; }
+.drop { position: relative; border: 1.5px dashed #B9B3C6; border-radius: 8px; padding: 20px; text-align: center; background: var(--bg); cursor: pointer; display: block; }
+.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.drop.over { border-color: var(--accent); background: #EEF5F4; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop strong { color: var(--accent); }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.thumbs:empty { display: none; }
+.thumb { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--line); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 4px; right: 4px; min-height: 0; width: 28px; height: 28px; padding: 0; border-radius: 999px; background: rgba(30,27,46,.8); font-size: 16px; line-height: 28px; }
+.thumb .tag { position: absolute; left: 4px; bottom: 4px; font-size: 11px; background: rgba(30,27,46,.8); color: #fff; padding: 2px 6px; border-radius: 4px; }
+.submit-row { display: flex; flex-direction: column; gap: 10px; }
+.submit-row button { align-self: flex-start; min-width: 200px; }
+.done { text-align: left; }
+.done h2 { font-size: 32px; margin: 0 0 12px; }
+.done p { margin: 0 0 16px; color: var(--ink2); line-height: 1.6; }
+.foot { margin-top: 40px; font-size: 15px; color: var(--ink2); line-height: 1.6; }
+@media (max-width: 640px) {
+  .page { padding-top: 36px; }
+  .page h1 { font-size: 34px; }
+  .intro { font-size: 17px; }
+  .facts { grid-template-columns: 1fr; }
+  .facts div { display: flex; justify-content: space-between; align-items: baseline; }
+  .two { grid-template-columns: 1fr; }
+  .card { padding: 22px 16px; }
+  .submit-row button { align-self: stretch; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <p><a href="../">← Nadia’s fundraiser</a></p>
+  <p class="eyebrow" style="margin-top:28px">Open call</p>
+  <h1>Donate a work to Nadia’s benefit auction</h1>
+  <p class="intro">We’re raising money so photographer Nadia can get the treatment she needs. On 9 January there’s a benefit party in Amsterdam with an art auction, and we’re collecting works for it, in any medium.</p>
+
+  <dl class="facts">
+    <div><dt>Deadline</dt><dd>3 January</dd></div>
+    <div><dt>Party</dt><dd>9 January</dd></div>
+    <div><dt>Where</dt><dd>Amsterdam</dd></div>
+  </dl>
+
+  <ul class="how">
+    <li>Larger works go into a <strong>silent auction</strong> with a minimum bid. Smaller works are sold at a <strong>fixed price</strong>.</li>
+    <li>All auction pieces appear in an <strong>online catalogue</strong> with descriptions and credits, unless you’d rather not. We photograph the works ourselves for it.</li>
+    <li>Painting, print, textile, photography, sculpture, objects: everything is welcome.</li>
+    <li>Fill in the form once per work. Your details are kept, so a second work only takes a minute.</li>
+  </ul>
+
+  <div class="card" id="formCard">
+    <p id="formMsg" class="notice bad" role="alert"></p>
+    <form id="f" novalidate>
+      <fieldset>
+        <legend>About you</legend>
+        <label><span>Your name <span class="hint">as it should appear in the catalogue</span></span>
+          <input name="artist_name" type="text" autocomplete="name" maxlength="100" required>
+          <span class="err" data-for="artist_name"></span>
+        </label>
+        <label>Email
+          <input name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required>
+          <span class="err" data-for="email"></span>
+        </label>
+        <div class="two">
+          <label><span>Instagram or website <span class="hint">optional</span></span>
+            <input name="instagram" type="text" maxlength="200" placeholder="@yourname" autocapitalize="off" autocorrect="off">
+            <span class="err" data-for="instagram"></span>
+          </label>
+          <label><span>Where are you based? <span class="hint">optional</span></span>
+            <input name="city" type="text" maxlength="100" autocomplete="address-level2">
+            <span class="err" data-for="city"></span>
+          </label>
+        </div>
+        <label><span>About you <span class="hint">optional. A few lines for the catalogue: your practice, background, what you make.</span></span>
+          <textarea name="artist_bio" maxlength="1500" style="min-height:90px"></textarea>
+          <span class="err" data-for="artist_bio"></span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>The work</legend>
+        <div class="choices">
+          <span class="q">Photos <span class="hint">1–5 photos, so we can see the work. They’re only for us: they’re emailed to the team and not published.</span></span>
+          <label class="drop" id="drop">
+            <input id="photoInput" type="file" aria-describedby="e-photos" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple>
+            <span><strong>Choose photos</strong> or drag them here</span>
+          </label>
+          <div class="thumbs" id="thumbs"></div>
+          <span class="err" data-for="photos"></span>
+        </div>
+        <label>Title
+          <input name="title" type="text" maxlength="200" required placeholder="“Untitled” is fine">
+          <span class="err" data-for="title"></span>
+        </label>
+        <label>Medium
+          <input name="medium" type="text" maxlength="200" required placeholder="e.g. linocut on paper, silk with linen backing">
+          <span class="err" data-for="medium"></span>
+        </label>
+        <div class="two">
+          <label>Size
+            <input name="size" type="text" maxlength="100" required placeholder="e.g. 30 × 40 cm">
+            <span class="err" data-for="size"></span>
+          </label>
+          <label><span>Year <span class="hint">optional</span></span>
+            <input name="year" type="text" maxlength="20" inputmode="numeric">
+            <span class="err" data-for="year"></span>
+          </label>
+        </div>
+        <label><span>About the work <span class="hint">optional, for the catalogue</span></span>
+          <textarea name="description" maxlength="2000"></textarea>
+          <span class="err" data-for="description"></span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Selling it</legend>
+        <fieldset class="choices">
+          <legend class="q">How should it be sold?</legend>
+          <label class="opt"><input type="radio" name="sale_type" value="auction"> Silent auction</label>
+          <label class="opt"><input type="radio" name="sale_type" value="fixed"> Fixed price</label>
+          <label class="opt"><input type="radio" name="sale_type" value="either" checked> Either, you decide</label>
+          <span class="err" data-for="sale_type"></span>
+        </fieldset>
+        <label><span><span id="priceLabel">Suggested price or minimum bid (€)</span> <span class="hint">optional. Leave empty if you’d like us to suggest one.</span></span>
+          <input name="price" type="text" inputmode="decimal" maxlength="16" placeholder="e.g. 80 or 1.000">
+          <span class="err" data-for="price"></span>
+        </label>
+        <fieldset class="choices inline">
+          <legend class="q">Can we show it in the online catalogue, with your name?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="in_catalogue" value="yes" checked> Yes</label>
+            <label class="opt"><input type="radio" name="in_catalogue" value="no"> No</label>
+          </div>
+          <span class="err" data-for="in_catalogue"></span>
+        </fieldset>
+      </fieldset>
+
+      <fieldset>
+        <legend>Practical</legend>
+        <fieldset class="choices">
+          <legend class="q">How will the work get to Amsterdam?</legend>
+          <label class="opt"><input type="radio" name="delivery" value="bring"> I’ll bring it or drop it off</label>
+          <label class="opt"><input type="radio" name="delivery" value="pickup"> I’d need help: a pickup or a parcel</label>
+          <label class="opt"><input type="radio" name="delivery" value="unsure"> Not sure yet</label>
+          <span class="err" data-for="delivery"></span>
+        </fieldset>
+        <fieldset class="choices inline">
+          <legend class="q">Are you coming to the party on 9 January?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="attending" value="yes"> Yes</label>
+            <label class="opt"><input type="radio" name="attending" value="maybe"> Maybe</label>
+            <label class="opt"><input type="radio" name="attending" value="no"> No</label>
+          </div>
+          <span class="err" data-for="attending"></span>
+        </fieldset>
+        <label><span>Anything else? <span class="hint">optional</span></span>
+          <textarea name="notes" maxlength="2000" style="min-height:80px"></textarea>
+          <span class="err" data-for="notes"></span>
+        </label>
+      </fieldset>
+
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <div class="submit-row">
+        <label class="check"><input name="consent" type="checkbox" value="yes">
+          <span>You can contact me about this work. My details are used only for this fundraiser.</span>
+        </label>
+        <span class="err" data-for="consent"></span>
+        <button id="go" type="submit">Send</button>
+        <span class="muted small" id="progress" role="status"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card done" id="done" hidden>
+    <h2>Thank you!</h2>
+    <p>We’ve received <strong id="doneTitle"></strong>. We’ll be in touch soon about the next steps.</p>
+    <p>Have another work to offer? Your details are already filled in.</p>
+    <button id="another" type="button">Submit another work</button>
+  </div>
+
+  <p class="foot"><strong>Rather not use the form?</strong> Just email us at <a href="mailto:mayak.art.group@gmail.com?subject=Open%20call%3A%20work%20for%20Nadia%E2%80%99s%20auction">mayak.art.group@gmail.com</a> with a few photos of the work, its title, medium and size, and anything else you’d like us to know. Questions are welcome there too.</p>
+</div>
+
+<script type="module">
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../auction/config.js";
+const ENDPOINT = window.OPEN_CALL_ENDPOINT || `${SUPABASE_URL}/functions/v1/submit-work`;
+const MAX_PHOTOS = 5, MAX_SIDE = 2000, QUALITY = 0.86;
+const KEEP = ["artist_name", "email", "instagram", "city", "artist_bio"];
+const STORE = "openCallArtist";
+
+const f = document.getElementById("f");
+const go = document.getElementById("go");
+const progress = document.getElementById("progress");
+const formMsg = document.getElementById("formMsg");
+const thumbs = document.getElementById("thumbs");
+const input = document.getElementById("photoInput");
+const drop = document.getElementById("drop");
+let photos = []; // { blob, url }
+
+// ── Remember the artist's own details on this device ───────────────
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+    for (const k of KEEP) if (saved[k] && f.elements[k]) f.elements[k].value = saved[k];
+  } catch {}
+}
+function remember() {
+  try { localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, f.elements[k].value])))); } catch {}
+}
+restore();
+
+// ── Price label follows the sale type ─────────────────────────────
+const priceLabel = document.getElementById("priceLabel");
+// Clear a field's error as soon as it's touched again.
+f.addEventListener("input", (e) => { if (e.target.name) setErr(e.target.name, ""); });
+f.addEventListener("change", (e) => {
+  if (e.target.name) setErr(e.target.name, "");
+  if (e.target.name === "sale_type") {
+    priceLabel.textContent = { auction: "Minimum bid (€)", fixed: "Price (€)", either: "Suggested price or minimum bid (€)" }[e.target.value];
+  }
+});
+
+// ── Photos: shrink in the browser so uploads are quick on mobile ──
+async function shrink(file) {
+  let bmp, tmpUrl;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch {
+    // Some browsers can't decode via createImageBitmap (e.g. HEIC outside Safari): try an <img>.
+    tmpUrl = URL.createObjectURL(file);
+    bmp = await new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error("decode"));
+      img.src = tmpUrl;
+    }).finally(() => URL.revokeObjectURL(tmpUrl));
+  }
+  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.(); // a decoded 12-megapixel photo holds ~48 MB; free it right away on phones
+  const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", QUALITY));
+  c.width = c.height = 0;
+  if (!blob) throw new Error("encode");
+  return blob;
+}
+
+function renderThumbs() {
+  thumbs.replaceChildren(...photos.map((p, i) => {
+    const d = document.createElement("div"); d.className = "thumb";
+    const img = document.createElement("img"); img.src = p.url; img.alt = `Photo ${i + 1}`;
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", `Remove photo ${i + 1}`);
+    x.onclick = () => { URL.revokeObjectURL(p.url); photos.splice(i, 1); renderThumbs(); };
+    d.append(img, x);
+    if (i === 0 && photos.length > 1) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "Main"; d.append(t); }
+    return d;
+  }));
+  drop.hidden = photos.length >= MAX_PHOTOS;
+}
+
+async function addFiles(list) {
+  setErr("photos", "");
+  const files = [...list].filter((x) => x.type.startsWith("image/") || /\.(heic|heif)$/i.test(x.name));
+  if (files.length < list.length) setErr("photos", "Some files weren’t images and were skipped.");
+  for (const file of files) {
+    if (photos.length >= MAX_PHOTOS) { setErr("photos", `At most ${MAX_PHOTOS} photos.`); break; }
+    try {
+      const blob = await shrink(file);
+      photos.push({ blob, url: URL.createObjectURL(blob) });
+      renderThumbs();
+    } catch {
+      setErr("photos", `“${file.name}” couldn’t be opened. Please use JPG or PNG.`);
+    }
+  }
+}
+input.addEventListener("change", () => { addFiles(input.files); input.value = ""; });
+for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); });
+drop.addEventListener("drop", (e) => addFiles(e.dataTransfer.files));
+
+// ── Errors ─────────────────────────────────────────────────────────
+// Every error message gets an id and is linked to its field(s), so screen readers read it out.
+f.querySelectorAll(".err[data-for]").forEach((span) => {
+  span.id = `e-${span.dataset.for}`;
+  span.setAttribute("aria-live", "polite");
+  f.querySelectorAll(`[name="${span.dataset.for}"]`).forEach((el) => el.setAttribute("aria-describedby", span.id));
+});
+function setErr(name, msg) {
+  const span = f.querySelector(`.err[data-for="${name}"]`);
+  if (span) span.textContent = msg || "";
+  const el = f.elements[name];
+  if (el && el.setAttribute) el.setAttribute("aria-invalid", msg ? "true" : "false");
+}
+function clearErrs() { f.querySelectorAll(".err").forEach((s) => (s.textContent = "")); formMsg.textContent = ""; }
+
+// Quick checks before sending; the server checks everything again.
+function check() {
+  const errs = {};
+  const v = (n) => (f.elements[n].value || "").trim();
+  if (v("artist_name").length < 2) errs.artist_name = "Please enter your name.";
+  if (!/^\S+@\S+\.\S+$/.test(v("email"))) errs.email = "Please enter a valid email address.";
+  if (!photos.length) errs.photos = "Please add at least one photo of the work.";
+  if (!v("title")) errs.title = "Please give the work a title. “Untitled” is fine.";
+  if (!v("medium")) errs.medium = "Please tell us the medium.";
+  if (!v("size")) errs.size = "Please add the size.";
+  if (!f.elements.delivery.value) errs.delivery = "Please tell us how the work will get to Amsterdam.";
+  if (!f.elements.attending.value) errs.attending = "Please let us know if you’re coming.";
+  if (!f.elements.consent.checked) errs.consent = "Please agree, so we can contact you about your work.";
+  return errs;
+}
+
+function showErrs(errs) {
+  for (const [k, m] of Object.entries(errs)) setErr(k, m);
+  const first = Object.keys(errs).map((k) => f.querySelector(`.err[data-for="${k}"]`)).find(Boolean);
+  if (errs.form) formMsg.textContent = errs.form;
+  (first?.closest("label, .choices") || formMsg).scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ── Send ───────────────────────────────────────────────────────────
+f.addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearErrs();
+  const errs = check();
+  if (Object.keys(errs).length) return showErrs(errs);
+
+  const fd = new FormData();
+  for (const el of f.elements) {
+    if (!el.name || el.type === "file") continue;
+    if ((el.type === "radio" || el.type === "checkbox") && !el.checked) continue;
+    fd.append(el.name, el.value);
+  }
+  photos.forEach((p, i) => fd.append("photo", p.blob, `photo-${i + 1}.jpg`));
+
+  go.disabled = true;
+  progress.textContent = "Sending…";
+  // XHR, not fetch, for upload progress on slow connections.
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", ENDPOINT);
+  xhr.timeout = 180000; // 3 minutes: generous for slow mobile uploads, but never stuck forever
+  xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
+  xhr.upload.onprogress = (ev) => {
+    if (ev.lengthComputable) progress.textContent = `Uploading photos… ${Math.round((ev.loaded / ev.total) * 100)}%`;
+  };
+  xhr.onload = () => {
+    let body = {};
+    try { body = JSON.parse(xhr.responseText); } catch {}
+    go.disabled = false; progress.textContent = "";
+    if (xhr.status === 200 && body.ok) return success();
+    if (body.errors) return showErrs(body.errors);
+    formMsg.textContent = body.message || "Something went wrong. Please try again, or email us.";
+    formMsg.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  xhr.ontimeout = () => {
+    go.disabled = false; progress.textContent = "";
+    formMsg.textContent = "This is taking too long. Please check your connection and try again. If it keeps happening, email us.";
+    formMsg.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  xhr.onerror = () => {
+    go.disabled = false; progress.textContent = "";
+    formMsg.textContent = "Couldn’t reach the server. Check your connection and try again.";
+    formMsg.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  xhr.send(fd);
+});
+
+function success() {
+  remember();
+  document.getElementById("doneTitle").textContent = `“${f.elements.title.value.trim()}”`;
+  document.getElementById("formCard").hidden = true;
+  const done = document.getElementById("done");
+  done.hidden = false;
+  done.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.getElementById("another").addEventListener("click", () => {
+  for (const n of ["title", "medium", "size", "year", "description", "price", "notes"]) f.elements[n].value = "";
+  photos.forEach((p) => URL.revokeObjectURL(p.url)); photos = []; renderThumbs();
+  f.elements.consent.checked = false;
+  clearErrs();
+  document.getElementById("done").hidden = true;
+  document.getElementById("formCard").hidden = false;
+  document.getElementById("formCard").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+</script>
+</body>
+</html>

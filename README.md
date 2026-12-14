@@ -7,6 +7,7 @@ Nadia's site, moved off Tilda into plain HTML.
 | `/` | The *simply nude* landing page: a copy of the Tilda page |
 | `/fundraiser/` | The fundraiser for Nadia's treatment |
 | `/fundraiser/auction/` | Silent auction: catalogue, artwork pages, venue screen (`screen.html`) |
+| `/fundraiser/open-call/` | Open call: artists submit works for the auction |
 
 ```
 index.html                 landing page
@@ -45,4 +46,4 @@ The repo holds no secrets: the Supabase anon key in `config.js` is meant to be p
 
 ## Auction
 
-See [backend/README.md](backend/README.md) for setting up Supabase, email, SMS and the venue screen.
+See [backend/README.md](backend/README.md) for setting up Supabase, email, SMS, the venue screen and the open call.

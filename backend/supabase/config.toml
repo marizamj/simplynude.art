@@ -3,3 +3,8 @@
 # validation, a honeypot field and a per-person rate limit in place_bid.
 [functions.place-bid]
 verify_jwt = false
+
+# Open-call submissions: public form, no sign-in. Abuse is limited by validation,
+# a honeypot field and per-email / per-IP rate limits in the function.
+[functions.submit-work]
+verify_jwt = false
