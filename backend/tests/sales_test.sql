@@ -29,10 +29,10 @@ select t_assert((record_sale(20, 'tikkie', '  ')->>'error') = 'bad_name', 'handl
 select t_assert((record_sale(20, 'tikkie', ' Anna ', '')->>'ok')::bool, 'desk records a sale');
 select t_assert((select s.paid_via = 'tikkie' and s.sold_by = 'Anna' and s.sale_note is null and a.sold_at is not null from artworks a join sales s on s.artwork_id = a.id where a.id = 20), 'sale details stored, name trimmed');
 select t_assert((select count(*) from sales) >= 1, 'desk reads sale details');
-select t_assert((record_sale(20, 'cash', 'Ben')->>'error') = 'already_sold', 'cannot sell twice');
+select t_assert((record_sale(20, 'cash', 'Ben')->>'error') = 'sold_out', 'cannot sell more than there are');
 select t_assert((record_sale(20, 'cash', 'Ben')->>'sold_by') = 'Anna', 'double sale reports who sold it');
 select t_assert((record_sale(1, 'cash', 'Ben')->>'error') = 'not_found', 'auction lot cannot be sold at the desk');
-select t_assert((undo_sale(20)->>'ok')::bool, 'desk undoes a sale');
+select t_assert((undo_sale((select id from sales where artwork_id = 20))->>'ok')::bool, 'desk undoes a sale');
 select t_assert((select sold_at is null from artworks where id = 20) and not exists (select 1 from sales where artwork_id = 20), 'undo clears details');
 select t_assert((record_sale(20, 'other', 'Ben', 'paid by card reader at the bar')->>'ok')::bool, 'other with a note');
 commit;
@@ -50,7 +50,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"email":"stranger@example.com"}';
 select t_assert((record_sale(21, 'cash', 'x')->>'error') = 'forbidden', 'stranger cannot record sales');
-select t_assert((undo_sale(20)->>'error') = 'forbidden', 'stranger cannot undo sales');
+select t_assert((undo_sale((select max(id) from sales))->>'error') = 'forbidden', 'stranger cannot undo sales');
 select t_assert((select count(*) from artworks where id = 21) = 0, 'stranger does not see hidden items');
 select t_assert((select count(*) from sales) = 0, 'stranger sees no sale details');
 rollback;
@@ -62,7 +62,7 @@ set local request.jwt.claims = '{"email":"marie@example.com"}';
 select t_assert((record_sale(21, 'cash', 'Marie')->>'ok')::bool, 'admin records a sale');
 rollback;
 
-select t_assert((select count(*) from artworks where sold_at is not null) = (select count(*) from sales), 'every sold item has its sale details');
+select t_assert((select sum(sold_count) from artworks) = (select count(*) from sales), 'every sale counted');
 
 -- ── The exact writes admin.html sends ────────────────────────────────
 begin;
@@ -82,6 +82,39 @@ rollback;
 begin;
 set local role anon;
 select t_assert((select count(*) from artworks where not visible) = 0, 'anon still sees only visible lots');
+rollback;
+
+
+-- ── Quantity ─────────────────────────────────────────────────────────
+insert into artworks (id, title, artist, sale_type, price, quantity, visible) values (25, 'Print', 'Lu', 'fixed', 20, 3, true);
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"email":"desk@example.com"}';
+select t_assert((record_sale(25, 'cash', 'Anna')->>'left')::int = 2, 'first of 3 sold, 2 left');
+select t_assert((select sold_count = 1 and sold_at is null from artworks where id = 25), 'still available after one sale');
+select t_assert((record_sale(25, 'tikkie', 'Ben')->>'left')::int = 1, 'second sold, 1 left');
+select t_assert((record_sale(25, 'card', 'Anna')->>'left')::int = 0, 'last one sold');
+select t_assert((select sold_count = 3 and sold_at is not null from artworks where id = 25), 'sold out');
+select t_assert((record_sale(25, 'cash', 'Cy')->>'error') = 'sold_out', 'no fourth sale');
+select t_assert((select count(*) from sales where artwork_id = 25) = 3 and (select sum(amount) from sales where artwork_id = 25) = 60, 'three sales rows with amounts');
+select t_assert((undo_sale((select max(id) from sales where artwork_id = 25))->>'ok')::bool, 'undo one');
+select t_assert((select sold_count = 2 and sold_at is null from artworks where id = 25), 'available again after undo');
+commit;
+begin;
+set local role anon;
+select t_assert((select quantity - sold_count from artwork_status where id = 25) = 1, 'public sees how many are left');
+rollback;
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"email":"marie@example.com"}';
+select t_assert(t_fails($$update artworks set quantity = 1 where id = 25$$), 'quantity cannot go below what is sold');
+select t_assert(t_count($$update artworks set quantity = 2 where id = 25$$) = 1, 'team lowers quantity');
+select t_assert((select sold_at is not null from artworks where id = 25), 'lowering quantity to what is sold makes it sold out');
+select t_assert(t_count($$update artworks set quantity = 5 where id = 25$$) = 1, 'team raises quantity');
+select t_assert((select sold_at is null from artworks where id = 25), 'raising quantity makes it available');
+select t_assert(t_fails($$update artworks set sold_count = 0 where id = 25$$), 'sold_count only changes through sales');
+select t_assert(t_fails($$update artworks set sale_type = 'auction', min_bid = 10, price = null, quantity = 1 where id = 25$$), 'item with sales cannot become an auction lot');
+select t_assert(t_fails($$insert into artworks (id, title, artist, min_bid, quantity) values (26, 'A', 'B', 10, 3)$$), 'auction lots have quantity 1');
 rollback;
 
 drop function public.t_assert(boolean, text), public.t_fails(text), public.t_count(text);

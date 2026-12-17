@@ -114,9 +114,10 @@ async function refresh(flash) {
     $("clock").style.display = "none";
     $("fixedBox").hidden = false;
     $("fixedPrice").textContent = eur(art.price);
+    const left = art.quantity - art.sold_count;
     $("fixedNote").textContent = art.sold_at
-      ? "Sold. Thank you!"
-      : "Not part of the auction: find it at the party and pay at the desk. First come, first served.";
+      ? (art.quantity > 1 ? "Sold out. Thank you!" : "Sold. Thank you!")
+      : (art.quantity > 1 ? `${left} of ${art.quantity} left. ` : "") + "Not part of the auction: find it at the party and pay at the desk. First come, first served.";
     $("fixedBox").classList.toggle("sold", !!art.sold_at);
     return;
   }
