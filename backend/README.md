@@ -68,7 +68,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
 
 **Set up once:**
-1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete) in the SQL editor, then:
+1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete, fixed quantity) in the SQL editor, then:
    ```sql
    insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
    ```
@@ -87,12 +87,12 @@ delete from auth.sessions where user_id = (select id from auth.users where email
 ```
 Signed-in pages stop working within an hour (when their current token expires) and ask for the new password.
 
-**Fixed-price items** live in the same table with `sale_type = 'fixed'` and a `price`. A lot that already has bids can't be switched between auction and fixed price. They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for, the desk taps **Sold** on `desk.html`, picks how it was paid (cash, Tikkie, card, or other with a note) and enters their name, which the phone remembers. The catalogue then shows a Sold badge. Two phones can't sell the same item twice: the second one is told who sold it. A sale can be undone from the Sold list. The top of the page shows the total and a split per payment method, for counting the cash box at the end. For a full list afterwards:
+**Fixed-price items** live in the same table with `sale_type = 'fixed'`, a `price` and a `quantity` (default 1; e.g. 20 for a stack of prints). Each sale at the desk lowers what's left; when none are left the item is sold out. The catalogue and item page show "3 of 5 left". The quantity can be changed later, but not below what's already sold. A lot that already has bids can't be switched between auction and fixed price. They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for, the desk taps **Sold** on `desk.html`, picks how it was paid (cash, Tikkie, card, or other with a note) and enters their name, which the phone remembers. The catalogue then shows a Sold badge. Two phones can't sell the last one twice: the second is told it's sold out and who sold it. Each sale is a row in the Sold list and can be undone there. `sales.amount` keeps the price at the time of the sale. The top of the page shows the total and a split per payment method, for counting the cash box at the end. For a full list afterwards:
 ```sql
-select a.id, a.title, a.artist, a.price, s.paid_via, s.sale_note, s.sold_by, a.sold_at at time zone 'Europe/Amsterdam' as sold_at
-from artworks a join sales s on s.artwork_id = a.id order by a.sold_at;
+select a.id, a.title, a.artist, s.amount, s.paid_via, s.sale_note, s.sold_by, s.created_at at time zone 'Europe/Amsterdam' as sold_at
+from sales s join artworks a on a.id = s.artwork_id order by s.created_at;
 ```
-Whether an item is sold is public (`artworks.sold_at`, for the badge); how it was paid and who handled it are in `sales`, which only the desk and team accounts can read.
+Whether an item is sold out and how many are left are public (`artworks.sold_at`, `quantity`, `sold_count`); how it was paid and who handled it are in `sales`, which only the desk and team accounts can read.
 
 **Using it:** "Make a lot" on an open-call submission fills in the form; saving creates the lot and marks the submission accepted with its `lot_id`. "Add a lot" is for everything else. New lots start hidden; tick **Shown** when the photo and details are ready, which also makes them biddable.
 

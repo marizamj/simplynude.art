@@ -48,7 +48,8 @@ function card(a) {
         el("strong", { text: a.title }),
         el("span", { class: "muted", text: a.artist }),
         el("span", { class: "price", text: eur(a.price) }),
-        a.sold_at ? el("span", { class: "badge", text: "Sold" }) : el("span", { class: "muted small", text: "At the party" }),
+        a.sold_at ? el("span", { class: "badge", text: a.quantity > 1 ? "Sold out" : "Sold" })
+          : el("span", { class: "muted small", text: a.quantity > 1 ? `${a.quantity - a.sold_count} of ${a.quantity} left · at the party` : "At the party" }),
       ));
   }
   return el("a", { class: "card", href: `art.html?id=${a.id}` },

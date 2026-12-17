@@ -73,6 +73,7 @@
     <span class="lot" id="sLot"></span>
     <h2 id="sTitle" style="font-size:24px"></h2>
     <div class="big" id="sPrice"></div>
+    <div class="muted" id="sLeft"></div>
     <fieldset style="border:0; padding:0; margin:0; display:flex; flex-direction:column; gap:8px">
       <legend style="font-weight:500; margin-bottom:8px">Paid with</legend>
       <div class="pay">
@@ -139,52 +140,54 @@ async function start() {
 }
 
 // ── Data ────────────────────────────────────────────────────────────
+let sales = [];
 async function refresh() {
   const { data, error } = await team.from("artworks")
-    .select("id, title, artist, price, visible, sold_at, sales(paid_via, sold_by, sale_note)")
+    .select("id, title, artist, price, visible, quantity, sold_count, sales(id, paid_via, sold_by, sale_note, amount, created_at)")
     .eq("sale_type", "fixed").order("id");
   if (error) return fail(error);
-  // Sale details live in the desk-only `sales` table (one row per sold item).
-  items = data.map(({ sales, ...a }) => ({ ...a, ...((Array.isArray(sales) ? sales[0] : sales) || {}) }));
+  // Sale details live in the desk-only `sales` table: one row per sale.
+  items = data.map(({ sales: s, ...a }) => ({ ...a, left: a.quantity - a.sold_count, sales: s ? (Array.isArray(s) ? s : [s]) : [] }));
+  sales = items.flatMap((a) => a.sales.map((x) => ({ ...x, lot: a })))
+    .sort((x, y) => y.created_at.localeCompare(x.created_at) || y.id - x.id);
   render();
 }
 
 function render() {
   const q = $("q").value.trim().toLowerCase();
   const match = (a) => !q || String(a.id) === q.replace(/^#/, "") || a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q);
-  const avail = items.filter((a) => !a.sold_at && match(a));
-  const sold = items.filter((a) => a.sold_at && match(a)).sort((a, b) => b.sold_at.localeCompare(a.sold_at));
+  const avail = items.filter((a) => a.left > 0 && match(a));
+  const sold = sales.filter((x) => match(x.lot));
 
   $("avail").replaceChildren(...avail.map((a) => el("div", { class: "item" },
     el("span", { class: "lotno", text: a.id }),
     el("div", { class: "grow" },
       el("strong", { text: a.title }),
-      el("span", { class: "muted small", text: a.artist }),
+      el("span", { class: "muted small", text: a.quantity > 1 ? `${a.artist} · ${a.left} of ${a.quantity} left` : a.artist }),
       a.visible ? null : el("span", { class: "hiddentag", text: "Hidden online" })),
     el("span", { class: "amt", text: eur(a.price) }),
     el("button", { onclick: () => openSheet(a), text: "Sold" }),
   )));
   if (!avail.length) $("avail").append(el("p", { class: "muted", text:
-    q ? "No unsold item matches."
+    q ? "No available item matches."
     : !items.length ? "No fixed-price items yet. The desk only shows items set to \"Fixed price\" on the team page; auction lots are paid after the auction closes."
     : "Everything is sold!" }));
 
   $("soldHead").hidden = !sold.length;
-  $("sold").replaceChildren(...sold.map((a) => el("div", { class: "item sold" },
-    el("span", { class: "lotno", text: a.id }),
+  $("sold").replaceChildren(...sold.map((x) => el("div", { class: "item sold" },
+    el("span", { class: "lotno", text: x.lot.id }),
     el("div", { class: "grow" },
-      el("strong", { text: a.title }),
-      el("span", { class: "soldinfo", text: [METHOD[a.paid_via] + (a.sale_note ? ` (${a.sale_note})` : ""), a.sold_by, timeFmt.format(new Date(a.sold_at))].join(" · ") })),
-    el("span", { class: "amt", text: eur(a.price) }),
-    el("button", { class: "ghost", onclick: () => undo(a), text: "Undo" }),
+      el("strong", { text: x.lot.title }),
+      el("span", { class: "soldinfo", text: [METHOD[x.paid_via] + (x.sale_note ? ` (${x.sale_note})` : ""), x.sold_by, timeFmt.format(new Date(x.created_at))].join(" · ") })),
+    el("span", { class: "amt", text: eur(x.amount) }),
+    el("button", { class: "ghost", onclick: () => undo(x), text: "Undo" }),
   )));
 
-  // Totals over everything sold, not just the search results.
-  const all = items.filter((a) => a.sold_at);
-  const sum = (list) => list.reduce((t, a) => t + Number(a.price), 0);
-  $("total").textContent = eur(sum(all));
-  $("byMethod").textContent = all.length
-    ? `${all.length} sold · ` + Object.keys(METHOD).map((m) => [m, all.filter((a) => a.paid_via === m)])
+  // Totals over every sale, not just the search results, at the price actually charged.
+  const sum = (list) => list.reduce((t, x) => t + Number(x.amount), 0);
+  $("total").textContent = eur(sum(sales));
+  $("byMethod").textContent = sales.length
+    ? `${sales.length} sold · ` + Object.keys(METHOD).map((m) => [m, sales.filter((x) => x.paid_via === m)])
         .filter(([, l]) => l.length).map(([m, l]) => `${METHOD[m]} ${eur(sum(l))}`).join(" · ")
     : "Nothing sold yet";
 }
@@ -197,6 +200,7 @@ function openSheet(a) {
   $("sLot").textContent = `Lot ${a.id} · ${a.artist}`;
   $("sTitle").textContent = a.title;
   $("sPrice").textContent = eur(a.price);
+  $("sLeft").textContent = a.quantity > 1 ? `${a.left} of ${a.quantity} left` : "";
   document.querySelectorAll("input[name=pay]").forEach((r) => { r.checked = false; });
   $("saleNote").value = ""; $("noteWrap").hidden = true;
   $("soldBy").value = store.get();
@@ -222,16 +226,16 @@ $("saleForm").addEventListener("submit", async (ev) => {
     });
     if (error) throw error;
     if (!data.ok) {
-      if (data.error === "already_sold") {
+      if (data.error === "sold_out") {
         sheet.close();
-        fail(`Lot ${current.id} was already sold by ${data.sold_by} (${METHOD[data.paid_via]}, ${timeFmt.format(new Date(data.sold_at))}).`);
+        fail(`Lot ${current.id} is sold out: the last one was sold by ${data.sold_by} (${METHOD[data.paid_via]}, ${timeFmt.format(new Date(data.sold_at))}).`);
         return refresh();
       }
       return ($("sErr").textContent = ERRORS[data.error] || "Couldn't save. Try again.");
     }
     store.set(by);
     sheet.close();
-    say(`Lot ${current.id} sold: ${eur(current.price)}, ${METHOD[pay]}.`);
+    say(`Lot ${current.id} sold: ${eur(current.price)}, ${METHOD[pay]}.` + (current.quantity > 1 ? ` ${data.left} left.` : ""));
     $("q").value = "";
     await refresh();
   } catch (e) {
@@ -241,11 +245,11 @@ $("saleForm").addEventListener("submit", async (ev) => {
   }
 });
 
-async function undo(a) {
-  if (!confirm(`Undo the sale of lot ${a.id} (${a.title}, ${eur(a.price)})?`)) return;
-  const { data, error } = await team.rpc("undo_sale", { p_lot: a.id });
+async function undo(x) {
+  if (!confirm(`Undo this sale of lot ${x.lot.id} (${x.lot.title}, ${eur(x.amount)}, ${x.sold_by})?`)) return;
+  const { data, error } = await team.rpc("undo_sale", { p_sale: x.id });
   if (error || !data?.ok) return fail(error || ERRORS[data.error] || "Couldn't undo.");
-  say(`Sale of lot ${a.id} undone.`);
+  say(`Sale of lot ${x.lot.id} undone.`);
   await refresh();
 }
 

@@ -22,6 +22,7 @@ await a.waitForSelector(".card");
 ok((await a.locator("#grid .card").count()) === 2, "catalogue shows 2 visible lots (hidden lot excluded)");
 ok((await a.locator("#fixedGrid .card").count()) === 2, "fixed-price items listed under Buy at the party");
 ok((await a.textContent("#fixedGrid")).includes("Sold"), "sold item has a Sold badge");
+ok((await a.textContent("#fixedGrid")).includes("3 of 5 left"), "fixed item with a quantity shows how many are left");
 ok((await a.textContent("#grid")).includes("Starts at"), "catalogue shows starting price");
 await a.screenshot({ path: new URL("catalogue.png", shots).pathname, fullPage: true });
 
@@ -29,6 +30,7 @@ await a.screenshot({ path: new URL("catalogue.png", shots).pathname, fullPage: t
 await a.goto(`${BASE}/art.html?id=10`);
 await a.waitForSelector("#fixedBox:not([hidden])");
 ok((await a.textContent("#fixedPrice")).includes("25"), "fixed item shows its price");
+ok((await a.textContent("#fixedNote")).includes("3 of 5 left"), "item page shows how many are left");
 ok(!(await a.isVisible("#f")), "fixed item has no bid form");
 ok((await a.textContent("#fixedBox")).includes("not tax-deductible"), "fixed item shows the non-ANBI note");
 const refused = await a.evaluate(async () => (await import("./app.js")).placeBid({

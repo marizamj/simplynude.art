@@ -9,8 +9,8 @@ begin execute stmt; return false; exception when others then return true; end $$
 grant execute on function public.t_assert(boolean, text), public.t_fails(text) to anon, authenticated;
 
 insert into artworks (id, title, artist, min_bid, step) values (60, 'Spare', 'X', 10, 1);
-insert into artworks (id, title, artist, sale_type, price, sold_at) values (61, 'Sold mug', 'Y', 'fixed', 5, now());
-insert into sales (artwork_id, paid_via, sold_by) values (61, 'cash', 'Anna');
+insert into artworks (id, title, artist, sale_type, price, quantity, sold_count) values (61, 'Mugs', 'Y', 'fixed', 5, 4, 1);
+insert into sales (artwork_id, paid_via, sold_by, amount) values (61, 'cash', 'Anna', 5);
 insert into submissions (id, artist_name, email, title, medium, sale_type, delivery, attending, lot_id)
 values ('00000000-0000-0000-0000-000000000060', 'Zed', 'zed@example.com', 'Spare', 'Ink', 'auction', 'bring', 'yes', 60),
        ('00000000-0000-0000-0000-000000000061', 'Spam', 'spam@example.com', 'Junk', 'Ink', 'auction', 'bring', 'no', null);
@@ -35,7 +35,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"email":"marie@example.com"}';
 select t_assert((delete_lot(1)->>'error') = 'has_bids', 'lot with bids cannot be deleted');
-select t_assert((delete_lot(61)->>'error') = 'sold', 'sold item cannot be deleted');
+select t_assert((delete_lot(61)->>'error') = 'sold', 'item with sales cannot be deleted');
 select t_assert((delete_lot(999)->>'error') = 'not_found', 'unknown lot');
 select t_assert((delete_lot(60)->>'ok')::bool, 'team deletes a lot without bids');
 select t_assert(t_fails($$delete from artworks where id = 2$$), 'no direct deletes, only through delete_lot');

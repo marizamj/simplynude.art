@@ -40,6 +40,11 @@
   .item .grow .tag { display:inline-block; white-space:nowrap; }
   .tag { font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; background:var(--line); margin-left:6px; vertical-align:middle; }
   .tag.sold { background:var(--ink); color:#fff; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; }
+  .tabs button { background:transparent; color:var(--mute); border-radius:0; padding:0 16px; min-height:48px; border-bottom:3px solid transparent; margin-bottom:-1px; }
+  .tabs button[aria-selected=true] { color:var(--ink); border-bottom-color:var(--accent); }
+  .tabs .count { display:inline-block; min-width:1.6em; padding:0 6px; margin-left:6px; border-radius:999px; background:var(--line); font-size:13px; color:var(--ink); }
+  [role=tabpanel] > p.muted:first-child { margin-top:0; }
 </style>
 </head>
 <body>
@@ -101,8 +106,12 @@
                 <option value="fixed">Fixed price (at the party)</option>
               </select>
             </label>
-            <label class="fixed-only">Price (€) <input id="f-price" type="number" min="1" step="0.5"></label>
+            <span class="two fixed-only" style="gap:14px">
+              <label>Price (€) <input id="f-price" type="number" min="1" step="0.5"></label>
+              <label>Quantity <input id="f-quantity" type="number" min="1" max="1000" step="1"></label>
+            </span>
           </div>
+          <p class="muted small fixed-only" id="qtyNote" style="margin:-6px 0 0"></p>
           <div class="two auction-only">
             <label>Starting bid (€) <input id="f-min_bid" type="number" min="1" step="1"></label>
             <label>Bid step (€) <input id="f-step" type="number" min="1" step="1"></label>
@@ -119,16 +128,19 @@
       </div>
     </section>
 
+    <div class="tabs" role="tablist" aria-label="Catalogue sections">
+      <button type="button" role="tab" id="tab-lots" aria-controls="panel-lots" aria-selected="true">Lots<span class="count" id="countLots"></span></button>
+      <button type="button" role="tab" id="tab-subs" aria-controls="panel-subs" aria-selected="false">From the open call<span class="count" id="countSubs"></span></button>
+    </div>
+
     <!-- Open call -->
-    <section>
-      <h2>From the open call</h2>
+    <section role="tabpanel" id="panel-subs" aria-labelledby="tab-subs" hidden>
       <p class="muted small">Submissions not in the catalogue yet. "Make a lot" fills in the form; saving links the submission to the lot and marks it accepted.</p>
       <div id="subs" class="list"></div>
     </section>
 
     <!-- Lots -->
-    <section>
-      <h2>Lots</h2>
+    <section role="tabpanel" id="panel-lots" aria-labelledby="tab-lots">
       <div class="bar">
         <button id="add">Add a lot</button>
         <span class="grow"></span>
@@ -211,6 +223,7 @@ function renderSubs(subs) {
     el("button", { class: "danger", onclick: () => deleteSubmission(s), text: "Delete", "aria-label": `Delete submission ${s.title}` }),
   )));
   if (!subs.length) box.append(el("p", { class: "muted", text: "Nothing waiting." }));
+  $("countSubs").textContent = subs.length;
 }
 
 function renderLots() {
@@ -220,14 +233,17 @@ function renderLots() {
     el("span", { class: "lotno", text: a.id }),
     el("div", { class: "grow" },
       el("strong", {}, a.title,
-        a.sale_type === "fixed" ? el("span", { class: `tag${a.sold_at ? " sold" : ""}`, text: a.sold_at ? "Sold" : "Fixed" }) : null),
-      el("span", { class: "muted small", text: a.sale_type === "fixed" ? `${a.artist} · ${eur(a.price)}` : `${a.artist} · from ${eur(a.min_bid)}` })),
+        a.sale_type === "fixed" ? el("span", { class: `tag${a.sold_at ? " sold" : ""}`, text: a.sold_at ? (a.quantity > 1 ? "Sold out" : "Sold") : "Fixed" }) : null),
+      el("span", { class: "muted small", text: a.sale_type === "fixed"
+        ? [a.artist, eur(a.price), a.quantity > 1 ? `${a.quantity - a.sold_count} of ${a.quantity} left` : null].filter(Boolean).join(" · ")
+        : `${a.artist} · from ${eur(a.min_bid)}` })),
     el("label", { class: "toggle" },
       el("input", { type: "checkbox", checked: a.visible, onchange: (ev) => setVisible(a, ev.target) }),
       "Shown"),
     el("button", { class: "ghost", onclick: () => openEditor(a), text: "Edit" }),
   )));
   if (!lots.length) box.append(el("p", { class: "muted", text: "No lots yet." }));
+  $("countLots").textContent = lots.length;
   $("selAll").checked = false;
 }
 
@@ -249,7 +265,7 @@ $("print").addEventListener("click", () => {
 });
 
 // ── Editor ──────────────────────────────────────────────────────────
-const fields = ["id", "title", "artist", "medium", "size", "description", "image_url", "min_bid", "step", "price", "sale_type"];
+const fields = ["id", "title", "artist", "medium", "size", "description", "image_url", "min_bid", "step", "price", "quantity", "sale_type"];
 const syncSaleType = () => $("ed").classList.toggle("is-fixed", $("f-sale_type").value === "fixed");
 $("f-sale_type").addEventListener("change", syncSaleType);
 
@@ -265,9 +281,12 @@ function openEditor(lot, sub = null) {
     sale_type: sub?.sale_type === "fixed" ? "fixed" : "auction",
     min_bid: sub && sub.sale_type !== "fixed" ? sub.price ?? "" : "",
     price: sub?.sale_type === "fixed" ? sub.price ?? "" : "",
+    quantity: 1,
   };
   for (const f of fields) $(`f-${f}`).value = v[f] ?? "";
   if (!$("f-step").value) $("f-step").value = 10;
+  if (!$("f-quantity").value) $("f-quantity").value = 1;
+  $("qtyNote").textContent = lot?.sold_count ? `${lot.sold_count} sold so far, so the quantity can't go below ${lot.sold_count}.` : "";
   syncSaleType();
   $("f-visible").checked = !!v.visible;
   $("f-id").disabled = !!lot;
@@ -283,6 +302,26 @@ function openEditor(lot, sub = null) {
 }
 
 $("add").addEventListener("click", () => openEditor(null));
+
+// ── Tabs ────────────────────────────────────────────────────────────
+const TABS = { lots: "", subs: "open-call" };
+function showTab(name, focus = false) {
+  for (const t of Object.keys(TABS)) {
+    const on = t === name;
+    $(`tab-${t}`).setAttribute("aria-selected", on);
+    $(`tab-${t}`).tabIndex = on ? 0 : -1;
+    $(`panel-${t}`).hidden = !on;
+  }
+  if (focus) $(`tab-${name}`).focus();
+  history.replaceState(null, "", TABS[name] ? `#${TABS[name]}` : location.pathname + location.search);
+}
+for (const t of Object.keys(TABS)) {
+  $(`tab-${t}`).addEventListener("click", () => showTab(t));
+  $(`tab-${t}`).addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") showTab(t === "lots" ? "subs" : "lots", true);
+  });
+}
+showTab(location.hash === "#open-call" ? "subs" : "lots");
 
 // ── Deleting ────────────────────────────────────────────────────────
 async function deleteSubmission(s) {
@@ -301,7 +340,7 @@ $("delLot").addEventListener("click", async () => {
   if (!data.ok) {
     return ($("edErr").textContent = {
       has_bids: `Lot ${lot.id} has ${data.bids} bid${data.bids == 1 ? "" : "s"}, so it can't be deleted (the bids are your winner and backup list). Untick "Show in the online catalogue" to hide it instead.`,
-      sold: "This item is sold. Undo the sale on the sales desk first.",
+      sold: `This item has ${data.sold} sale${data.sold == 1 ? "" : "s"}. Undo ${data.sold == 1 ? "it" : "them"} on the sales desk first.`,
       not_found: "Already deleted.",
       forbidden: "This account can't delete lots.",
     }[data.error] || "Couldn't delete.");
@@ -316,17 +355,19 @@ $("ed").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const v = Object.fromEntries(fields.map((f) => [f, $(`f-${f}`).value.trim()]));
   const errs = [];
-  const id = Number(v.id), minBid = Number(v.min_bid), step = Number(v.step), price = Number(v.price);
+  const id = Number(v.id), minBid = Number(v.min_bid), step = Number(v.step), price = Number(v.price), qty = Number(v.quantity);
   const fixed = v.sale_type === "fixed";
   if (!Number.isInteger(id) || id < 1) errs.push("Lot number must be a whole number above 0.");
   if (!v.title) errs.push("Title is required.");
   if (!v.artist) errs.push("Artist is required.");
   if (fixed && !(price > 0)) errs.push("Price must be above 0.");
+  if (fixed && !(Number.isInteger(qty) && qty >= 1 && qty <= 1000)) errs.push("Quantity must be a whole number from 1 to 1000.");
   if (!fixed && !(minBid > 0)) errs.push("Starting bid must be above 0.");
   if (!fixed && !(step > 0)) errs.push("Bid step must be above 0.");
   if (v.image_url && !v.image_url.startsWith("https://")) errs.push("Photo URL must start with https://");
   const was = editing == null ? null : lots.find((a) => a.id === editing);
-  if (was?.sold_at && !fixed) errs.push("This item is sold. Undo the sale on the sales desk before making it an auction lot.");
+  if (was?.sold_count && !fixed) errs.push("This item has sales. Undo them on the sales desk before making it an auction lot.");
+  if (was?.sold_count && fixed && qty < was.sold_count) errs.push(`${was.sold_count} are already sold, so the quantity can't be lower than that.`);
   if (errs.length) return ($("edErr").textContent = errs.join(" "));
 
   const row = {
@@ -334,7 +375,7 @@ $("ed").addEventListener("submit", async (ev) => {
     description: v.description || null, image_url: v.image_url || null,
     visible: $("f-visible").checked, sale_type: v.sale_type,
     // Sales (sold_at) only change through the sales desk.
-    ...(fixed ? { price: Math.round(price * 100) / 100, min_bid: null } : { min_bid: minBid, step, price: null }),
+    ...(fixed ? { price: Math.round(price * 100) / 100, quantity: qty, min_bid: null } : { min_bid: minBid, step, price: null, quantity: 1 }),
   };
   $("save").disabled = true;
   try {
