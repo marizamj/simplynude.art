@@ -22,7 +22,16 @@ await a.waitForSelector(".card");
 ok((await a.locator("#grid .card").count()) === 2, "catalogue shows 2 visible lots (hidden lot excluded)");
 ok((await a.locator("#fixedGrid .card").count()) === 2, "fixed-price items listed under Buy at the party");
 ok((await a.textContent("#fixedGrid")).includes("Sold"), "sold item has a Sold badge");
+ok((await a.locator("#fixedGrid .card.sold").getAttribute("aria-disabled")) === "true" && (await a.locator("#fixedGrid a.card.sold").count()) === 0, "sold-out item is disabled, not a link");
+ok((await a.locator("#fixedGrid .card").last().textContent()).includes("Small print"), "sold-out items come last");
 ok((await a.textContent("#fixedGrid")).includes("3 of 5 left"), "fixed item with a quantity shows how many are left");
+ok(await a.isVisible("#tabs") && await a.isVisible("#grid") && !(await a.isVisible("#fixedGrid")), "catalogue opens on the Silent auction tab");
+await a.click("#tab-fixed");
+ok(await a.isVisible("#fixedGrid") && !(await a.isVisible("#grid")) && a.url().endsWith("#buy"), "Buy at the party tab shows the fixed-price items");
+await a.screenshot({ path: new URL("catalogue-buy.png", shots).pathname, fullPage: true });
+await a.goto(`${BASE}/index.html#buy`);
+await a.waitForSelector("#fixedGrid .card");
+ok(await a.isVisible("#fixedGrid"), "a #buy link opens that tab");
 ok((await a.textContent("#grid")).includes("Starts at"), "catalogue shows starting price");
 await a.screenshot({ path: new URL("catalogue.png", shots).pathname, fullPage: true });
 
@@ -70,6 +79,7 @@ await a.waitForFunction(() => document.querySelector("#cur").textContent.include
 ok((await a.textContent("#cur")).includes("100"), "current bid updates to €100");
 ok(/left/.test(await a.textContent("#clock")), "countdown visible");
 ok((await a.textContent("#hist")).includes("Ann"), "history shows display name");
+ok(/\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}/.test(await a.textContent("#hist")), "bid history shows date and time");
 await a.screenshot({ path: new URL("artwork-after-bid.png", shots).pathname, fullPage: true });
 
 // ── Second bidder in another browser, too low then valid

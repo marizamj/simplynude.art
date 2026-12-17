@@ -62,7 +62,7 @@ set local request.jwt.claims = '{"email":"marie@example.com"}';
 select t_assert((record_sale(21, 'cash', 'Marie')->>'ok')::bool, 'admin records a sale');
 rollback;
 
-select t_assert((select sum(sold_count) from artworks) = (select count(*) from sales), 'every sale counted');
+select t_assert((select sum(sold_count) from artworks) = (select sum(count) from sales), 'every piece counted');
 
 -- ── The exact writes admin.html sends ────────────────────────────────
 begin;
@@ -99,6 +99,23 @@ select t_assert((record_sale(25, 'cash', 'Cy')->>'error') = 'sold_out', 'no four
 select t_assert((select count(*) from sales where artwork_id = 25) = 3 and (select sum(amount) from sales where artwork_id = 25) = 60, 'three sales rows with amounts');
 select t_assert((undo_sale((select max(id) from sales where artwork_id = 25))->>'ok')::bool, 'undo one');
 select t_assert((select sold_count = 2 and sold_at is null from artworks where id = 25), 'available again after undo');
+commit;
+
+-- Several pieces at once
+insert into artworks (id, title, artist, sale_type, price, quantity, visible) values (27, 'Stickers', 'Lu', 'fixed', 2.5, 10, true);
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"email":"desk@example.com"}';
+select t_assert((record_sale(27, 'cash', 'Anna', null, 4)->>'left')::int = 6, '4 sold at once, 6 left');
+select t_assert((select count = 4 and amount = 10 from sales where artwork_id = 27), 'one sale row: count 4, amount 4 x price');
+select t_assert((select sold_count from artworks where id = 27) = 4, 'sold_count up by 4');
+select t_assert((record_sale(27, 'cash', 'Anna', null, 7)->>'error') = 'not_enough', 'cannot sell more than are left');
+select t_assert((record_sale(27, 'cash', 'Anna', null, 7)->>'left')::int = 6, 'not_enough says how many are left');
+select t_assert((record_sale(27, 'cash', 'Anna', null, 0)->>'error') = 'bad_count', 'count must be at least 1');
+select t_assert((record_sale(27, 'tikkie', 'Ben', null, 6)->>'left')::int = 0, 'the rest in one go');
+select t_assert((select sold_at is not null from artworks where id = 27), 'sold out');
+select t_assert((undo_sale((select id from sales where artwork_id = 27 and count = 4))->>'count')::int = 4, 'undo takes the whole purchase back');
+select t_assert((select sold_count = 6 and sold_at is null from artworks where id = 27), '4 back in stock');
 commit;
 begin;
 set local role anon;

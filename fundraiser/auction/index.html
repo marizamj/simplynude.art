@@ -15,12 +15,15 @@
   </header>
   <p id="intro" class="muted">Every euro goes to Nadia's treatment. Tap a work to see it and place a bid.</p>
   <p id="status" class="notice bad" role="status"></p>
-  <section id="auctionSec">
-    <h2 class="sec" id="auctionHead" hidden>Silent auction</h2>
+  <!-- Tabs appear only when there are both auction lots and fixed-price items. -->
+  <div class="tabs" role="tablist" aria-label="Catalogue" id="tabs" hidden>
+    <button type="button" role="tab" id="tab-auction" aria-controls="auctionSec" aria-selected="true">Silent auction<span class="count" id="countAuction"></span></button>
+    <button type="button" role="tab" id="tab-fixed" aria-controls="fixedSec" aria-selected="false">Buy at the party<span class="count" id="countFixed"></span></button>
+  </div>
+  <section id="auctionSec" role="tabpanel" aria-labelledby="tab-auction">
     <div id="grid" class="grid" aria-live="polite"></div>
   </section>
-  <section id="fixedSec" hidden>
-    <h2 class="sec">Buy at the party</h2>
+  <section id="fixedSec" role="tabpanel" aria-labelledby="tab-fixed" hidden>
     <p class="muted">Fixed price. Find the piece at the party and pay at the desk. First come, first served.</p>
     <div id="fixedGrid" class="grid"></div>
   </section>
@@ -41,7 +44,11 @@ let closesAt = null, opensAt = null;
 function card(a) {
   const img = safeImg(a.image_url);
   if (a.sale_type === "fixed") {
-    return el("a", { class: `card${a.sold_at ? " sold" : ""}`, href: `art.html?id=${a.id}` },
+    // Sold out: shown greyed out and not clickable.
+    const props = a.sold_at
+      ? { class: "card sold", "aria-disabled": "true" }
+      : { class: "card", href: `art.html?id=${a.id}` };
+    return el(a.sold_at ? "div" : "a", props,
       img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
       el("div", { class: "body" },
         el("span", { class: "lot", text: `Lot ${a.id}` }),
@@ -69,12 +76,12 @@ async function refresh(changedId) {
     document.getElementById("status").textContent = "";
     if (!rows.length) {
       grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." }));
-      document.getElementById("auctionSec").hidden = false;
-      document.getElementById("fixedSec").hidden = true;
-      return;
+      kinds = { auction: true, fixed: false };
+      return applyTabs();
     }
     closesAt = rows[0].closes_at; opensAt = rows[0].opens_at;
-    const auction = rows.filter((a) => a.sale_type !== "fixed"), fixed = rows.filter((a) => a.sale_type === "fixed");
+    const auction = rows.filter((a) => a.sale_type !== "fixed");
+    const fixed = rows.filter((a) => a.sale_type === "fixed").sort((x, y) => !!x.sold_at - !!y.sold_at); // sold out last
     const build = (a) => {
       const c = card(a);
       if (changedId === a.id) c.classList.add("flash");
@@ -83,12 +90,46 @@ async function refresh(changedId) {
     };
     grid.replaceChildren(...auction.map(build));
     document.getElementById("fixedGrid").replaceChildren(...fixed.map(build));
-    document.getElementById("fixedSec").hidden = !fixed.length;
-    document.getElementById("auctionSec").hidden = !auction.length;
-    document.getElementById("auctionHead").hidden = !fixed.length; // headings only when both kinds exist
+    document.getElementById("countAuction").textContent = auction.length;
+    document.getElementById("countFixed").textContent = fixed.length;
+    kinds = { auction: auction.length > 0, fixed: fixed.length > 0 };
+    applyTabs();
   } catch (e) {
     document.getElementById("status").textContent = "Couldn't load the auction. Retrying…";
   }
+}
+
+// ── Tabs: "Silent auction" and "Buy at the party" ─────────────────────
+// Shown only when both kinds exist; otherwise the one section is shown on its own.
+// The choice lives in the URL (#buy), so a shared link opens the right tab.
+let kinds = { auction: true, fixed: false };
+let tab = location.hash === "#buy" ? "fixed" : "auction";
+function applyTabs() {
+  const both = kinds.auction && kinds.fixed;
+  const shown = both ? tab : (kinds.fixed && !kinds.auction ? "fixed" : "auction");
+  document.getElementById("tabs").hidden = !both;
+  for (const t of ["auction", "fixed"]) {
+    const btn = document.getElementById(`tab-${t}`);
+    btn.setAttribute("aria-selected", t === shown);
+    btn.tabIndex = t === shown ? 0 : -1;
+  }
+  document.getElementById("auctionSec").hidden = shown !== "auction";
+  document.getElementById("fixedSec").hidden = shown !== "fixed";
+  document.getElementById("clock").hidden = shown === "fixed"; // the countdown is about bidding
+}
+function selectTab(t, focus = false) {
+  tab = t;
+  history.replaceState(null, "", t === "fixed" ? "#buy" : location.pathname + location.search);
+  applyTabs();
+  if (focus) document.getElementById(`tab-${t}`).focus();
+}
+// Back/forward or an edited address bar switch tabs too.
+addEventListener("hashchange", () => { tab = location.hash === "#buy" ? "fixed" : "auction"; applyTabs(); });
+for (const t of ["auction", "fixed"]) {
+  document.getElementById(`tab-${t}`).addEventListener("click", () => selectTab(t));
+  document.getElementById(`tab-${t}`).addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") selectTab(t === "auction" ? "fixed" : "auction", true);
+  });
 }
 
 function tick() {

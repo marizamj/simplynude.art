@@ -39,3 +39,13 @@ wait
 undone=$(grep -c true "$out" || true); state=$(q "select sold_count || '/' || (select count(*) from sales where artwork_id = 70) || '/' || (sold_at is not null) from artworks where id = 70")
 echo "undos accepted=$undone state=$state"
 [ "$undone" = 1 ] && [ "$state" = "2/2/false" ] && echo "DESK UNDO TEST PASSED" || { echo "DESK UNDO TEST FAILED"; exit 1; }
+# 10 phones each sell 2 of a 5-piece item at once: 2 + 2 go through, nobody oversells.
+q "delete from sales where artwork_id = 71; delete from artworks where id = 71; insert into artworks (id, title, artist, sale_type, price, quantity) values (71, 'Mugs', 'X', 'fixed', 10, 5);"
+out=$(mktemp); chmod 666 "$out"
+for i in $(seq 1 10); do
+  su postgres -c "psql -qtA -d auction_test -c \"$desk select record_sale(71, 'cash', 'P$i', null, 2)->>'ok'\" >> $out" &
+done
+wait
+ok2=$(grep -c true "$out" || true); state=$(q "select sold_count || '/' || (select sum(count) from sales where artwork_id = 71) from artworks where id = 71")
+echo "multi-piece sales accepted=$ok2 state=$state"
+[ "$ok2" = 2 ] && [ "$state" = "4/4" ] && echo "DESK MULTI-PIECE TEST PASSED" || { echo "DESK MULTI-PIECE TEST FAILED"; exit 1; }
