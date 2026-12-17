@@ -31,6 +31,8 @@
   }
   .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
   .bar .grow { flex:1; }
+  button.danger { background:transparent; color:var(--warn); border:1.5px solid #F0C9AE; }
+  #edActions { justify-content:space-between; }
   .warn { background:#FCE5CD; color:var(--warn); padding:10px 14px; border-radius:6px; font-size:14px; font-weight:500; }
   .warn:empty { display:none; }
   #editor { scroll-margin-top:16px; }
@@ -106,9 +108,12 @@
             <label>Bid step (€) <input id="f-step" type="number" min="1" step="1"></label>
           </div>
           <p id="edErr" class="err" role="alert"></p>
-          <div class="row">
-            <button id="save">Save</button>
-            <button type="button" id="cancel" class="ghost">Cancel</button>
+          <div class="row" id="edActions">
+            <span class="row">
+              <button id="save">Save</button>
+              <button type="button" id="cancel" class="ghost">Cancel</button>
+            </span>
+            <button type="button" id="delLot" class="danger" hidden>Delete lot</button>
           </div>
         </form>
       </div>
@@ -203,6 +208,7 @@ function renderSubs(subs) {
       el("strong", { text: `${s.title} — ${s.artist_name}` }),
       el("span", { class: "muted small", text: [s.medium, saleLabel[s.sale_type], s.price ? eur(s.price) : null, s.status === "accepted" ? "accepted" : null].filter(Boolean).join(" · ") })),
     el("button", { class: "ghost", onclick: () => openEditor(null, s), text: "Make a lot" }),
+    el("button", { class: "danger", onclick: () => deleteSubmission(s), text: "Delete", "aria-label": `Delete submission ${s.title}` }),
   )));
   if (!subs.length) box.append(el("p", { class: "muted", text: "Nothing waiting." }));
 }
@@ -265,6 +271,7 @@ function openEditor(lot, sub = null) {
   syncSaleType();
   $("f-visible").checked = !!v.visible;
   $("f-id").disabled = !!lot;
+  show("delLot", !!lot);
   $("edTitle").textContent = lot ? `Edit lot ${lot.id}` : sub ? `New lot from ${sub.artist_name}'s submission` : "New lot";
   const warns = [];
   if (sub && !sub.in_catalogue) warns.push("The artist asked to be left out of the online catalogue — check with them how to handle bidding.");
@@ -276,6 +283,33 @@ function openEditor(lot, sub = null) {
 }
 
 $("add").addEventListener("click", () => openEditor(null));
+
+// ── Deleting ────────────────────────────────────────────────────────
+async function deleteSubmission(s) {
+  if (!confirm(`Delete the submission "${s.title}" by ${s.artist_name}? This can't be undone.`)) return;
+  const { data, error } = await team.rpc("delete_submission", { p_id: s.id });
+  if (error || !data?.ok) return fail(error || (data.error === "not_found" ? "Already deleted." : "Couldn't delete."));
+  say(`Submission "${s.title}" deleted.`);
+  await refresh();
+}
+
+$("delLot").addEventListener("click", async () => {
+  const lot = lots.find((a) => a.id === editing);
+  if (!lot || !confirm(`Delete lot ${lot.id}, "${lot.title}"? This can't be undone.`)) return;
+  const { data, error } = await team.rpc("delete_lot", { p_lot: lot.id });
+  if (error) return ($("edErr").textContent = error.message);
+  if (!data.ok) {
+    return ($("edErr").textContent = {
+      has_bids: `Lot ${lot.id} has ${data.bids} bid${data.bids == 1 ? "" : "s"}, so it can't be deleted (the bids are your winner and backup list). Untick "Show in the online catalogue" to hide it instead.`,
+      sold: "This item is sold. Undo the sale on the sales desk first.",
+      not_found: "Already deleted.",
+      forbidden: "This account can't delete lots.",
+    }[data.error] || "Couldn't delete.");
+  }
+  show("editor", false);
+  say(`Lot ${lot.id} deleted.`);
+  await refresh();
+});
 $("cancel").addEventListener("click", () => show("editor", false));
 
 $("ed").addEventListener("submit", async (ev) => {

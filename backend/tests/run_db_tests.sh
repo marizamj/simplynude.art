@@ -9,3 +9,4 @@ su postgres -c "psql -q -d auction_test -f $tmp/tests/db_test.sql" 2>&1
 su postgres -c "psql -q -d auction_test -f $tmp/tests/team_test.sql" 2>&1
 su postgres -c "psql -q -d auction_test -f $tmp/tests/fixed_test.sql" 2>&1
 su postgres -c "psql -q -d auction_test -f $tmp/tests/sales_test.sql" 2>&1
+su postgres -c "psql -q -d auction_test -f $tmp/tests/delete_test.sql" 2>&1
