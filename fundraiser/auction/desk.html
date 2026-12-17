@@ -31,6 +31,10 @@
   .pay label:has(input:checked) { border-color:var(--accent); background:#DCEFEA; color:#163F3E; }
   .pay label:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
   #saleNote { font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:6px; }
+  .qty { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .stepper { display:flex; align-items:center; gap:8px; }
+  .stepper button { width:48px; padding:0; font-size:22px; }
+  .stepper input { width:64px; text-align:center; font:inherit; font-size:20px; font-weight:600; padding:8px; border:1.5px solid var(--line); border-radius:6px; min-height:48px; }
   .hiddentag { font-size:11px; font-weight:600; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
 </style>
 </head>
@@ -38,7 +42,10 @@
 <div class="wrap">
   <header class="top">
     <h1>Sales desk</h1>
-    <button id="signout" class="ghost" hidden>Sign out</button>
+    <span class="row" style="align-items:baseline; gap:12px">
+      <a id="adminLink" href="admin.html" hidden>Catalogue</a>
+      <button id="signout" class="ghost" hidden>Sign out</button>
+    </span>
   </header>
   <p id="msg" class="notice" role="status"></p>
   <p id="err" class="notice bad" role="alert"></p>
@@ -74,6 +81,14 @@
     <h2 id="sTitle" style="font-size:24px"></h2>
     <div class="big" id="sPrice"></div>
     <div class="muted" id="sLeft"></div>
+    <div id="qtyWrap" class="qty" hidden>
+      <span style="font-weight:500">How many</span>
+      <span class="stepper">
+        <button type="button" class="ghost" id="qMinus" aria-label="One less">−</button>
+        <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="How many">
+        <button type="button" class="ghost" id="qPlus" aria-label="One more">+</button>
+      </span>
+    </div>
     <fieldset style="border:0; padding:0; margin:0; display:flex; flex-direction:column; gap:8px">
       <legend style="font-weight:500; margin-bottom:8px">Paid with</legend>
       <div class="pay">
@@ -103,7 +118,7 @@ const fail = (e) => { $("err").textContent = typeof e === "string" ? e : (e?.mes
 const METHOD = { cash: "Cash", tikkie: "Tikkie", card: "Card", other: "Other" };
 const ERRORS = {
   forbidden: "This account can't record sales.", bad_payment: "Pick how it was paid.",
-  bad_name: "Enter your name.", bad_note: "The note is too long.", not_found: "This item isn't for sale at the desk.",
+  bad_name: "Enter your name.", bad_note: "The note is too long.", bad_count: "Pick how many.", not_found: "This item isn't for sale at the desk.",
 };
 const timeFmt = new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
 const NAME_KEY = "desk-name";
@@ -136,6 +151,8 @@ async function start() {
   $("noAccess").hidden = s.state !== "not-team";
   $("app").hidden = s.state !== "team";
   $("signout").hidden = s.state === "signed-out";
+  // The full team account also gets a link back to the catalogue (team page).
+  if (s.state === "team") team.rpc("is_team").then(({ data }) => { $("adminLink").hidden = !data; });
   if (s.state === "team") { await refresh(); setInterval(() => { if (!$("sheet").open) refresh(); }, 10000); }
 }
 
@@ -143,7 +160,7 @@ async function start() {
 let sales = [];
 async function refresh() {
   const { data, error } = await team.from("artworks")
-    .select("id, title, artist, price, visible, quantity, sold_count, sales(id, paid_via, sold_by, sale_note, amount, created_at)")
+    .select("id, title, artist, price, visible, quantity, sold_count, sales(id, paid_via, sold_by, sale_note, amount, count, created_at)")
     .eq("sale_type", "fixed").order("id");
   if (error) return fail(error);
   // Sale details live in the desk-only `sales` table: one row per sale.
@@ -177,7 +194,7 @@ function render() {
   $("sold").replaceChildren(...sold.map((x) => el("div", { class: "item sold" },
     el("span", { class: "lotno", text: x.lot.id }),
     el("div", { class: "grow" },
-      el("strong", { text: x.lot.title }),
+      el("strong", { text: x.count > 1 ? `${x.count} × ${x.lot.title}` : x.lot.title }),
       el("span", { class: "soldinfo", text: [METHOD[x.paid_via] + (x.sale_note ? ` (${x.sale_note})` : ""), x.sold_by, timeFmt.format(new Date(x.created_at))].join(" · ") })),
     el("span", { class: "amt", text: eur(x.amount) }),
     el("button", { class: "ghost", onclick: () => undo(x), text: "Undo" }),
@@ -187,7 +204,7 @@ function render() {
   const sum = (list) => list.reduce((t, x) => t + Number(x.amount), 0);
   $("total").textContent = eur(sum(sales));
   $("byMethod").textContent = sales.length
-    ? `${sales.length} sold · ` + Object.keys(METHOD).map((m) => [m, sales.filter((x) => x.paid_via === m)])
+    ? `${sales.reduce((t, x) => t + (x.count || 1), 0)} sold · ` + Object.keys(METHOD).map((m) => [m, sales.filter((x) => x.paid_via === m)])
         .filter(([, l]) => l.length).map(([m, l]) => `${METHOD[m]} ${eur(sum(l))}`).join(" · ")
     : "Nothing sold yet";
 }
@@ -199,8 +216,10 @@ function openSheet(a) {
   current = a;
   $("sLot").textContent = `Lot ${a.id} · ${a.artist}`;
   $("sTitle").textContent = a.title;
-  $("sPrice").textContent = eur(a.price);
   $("sLeft").textContent = a.quantity > 1 ? `${a.left} of ${a.quantity} left` : "";
+  $("qtyWrap").hidden = a.left < 2;
+  $("qty").max = a.left;
+  setQty(1);
   document.querySelectorAll("input[name=pay]").forEach((r) => { r.checked = false; });
   $("saleNote").value = ""; $("noteWrap").hidden = true;
   $("soldBy").value = store.get();
@@ -213,6 +232,22 @@ document.querySelectorAll("input[name=pay]").forEach((r) => r.addEventListener("
 }));
 $("sCancel").addEventListener("click", () => sheet.close());
 
+// How many pieces: 1 … what's left. The big number shows the total to charge.
+const qty = () => Math.round(Number($("qty").value)) || 1;
+function setQty(n) {
+  const max = current?.left ?? 1;
+  n = Math.min(Math.max(1, Math.round(Number(n)) || 1), max);
+  $("qty").value = n;
+  $("qMinus").disabled = n <= 1;
+  $("qPlus").disabled = n >= max;
+  $("sPrice").textContent = n > 1 ? `${n} × ${eur(current.price)} = ${eur(current.price * n)}` : eur(current.price);
+  $("sPrice").style.fontSize = n > 1 ? "30px" : ""; // keep "12 × € 150 = € 1,800" on one line
+  $("confirm").textContent = n > 1 ? `Mark ${n} sold` : "Mark sold";
+}
+$("qMinus").addEventListener("click", () => setQty(qty() - 1));
+$("qPlus").addEventListener("click", () => setQty(qty() + 1));
+$("qty").addEventListener("change", () => setQty($("qty").value));
+
 $("saleForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const pay = document.querySelector("input[name=pay]:checked")?.value;
@@ -222,10 +257,16 @@ $("saleForm").addEventListener("submit", async (ev) => {
   $("confirm").disabled = true;
   try {
     const { data, error } = await team.rpc("record_sale", {
-      p_lot: current.id, p_paid_via: pay, p_sold_by: by, p_note: pay === "other" ? $("saleNote").value.trim() : null,
+      p_lot: current.id, p_paid_via: pay, p_sold_by: by, p_note: pay === "other" ? $("saleNote").value.trim() : null, p_count: qty(),
     });
     if (error) throw error;
     if (!data.ok) {
+      if (data.error === "not_enough") {
+        current.left = data.left;
+        $("sLeft").textContent = `Only ${data.left} left now.`;
+        setQty(data.left);
+        return ($("sErr").textContent = `Someone just sold some: only ${data.left} left. Check the number and confirm again.`);
+      }
       if (data.error === "sold_out") {
         sheet.close();
         fail(`Lot ${current.id} is sold out: the last one was sold by ${data.sold_by} (${METHOD[data.paid_via]}, ${timeFmt.format(new Date(data.sold_at))}).`);
@@ -235,7 +276,8 @@ $("saleForm").addEventListener("submit", async (ev) => {
     }
     store.set(by);
     sheet.close();
-    say(`Lot ${current.id} sold: ${eur(current.price)}, ${METHOD[pay]}.` + (current.quantity > 1 ? ` ${data.left} left.` : ""));
+    const n = qty();
+    say(`Lot ${current.id}: ${n > 1 ? `${n} sold, ${eur(current.price * n)}` : `sold, ${eur(current.price)}`}, ${METHOD[pay]}.` + (current.quantity > 1 ? ` ${data.left} left.` : ""));
     $("q").value = "";
     await refresh();
   } catch (e) {
@@ -246,7 +288,7 @@ $("saleForm").addEventListener("submit", async (ev) => {
 });
 
 async function undo(x) {
-  if (!confirm(`Undo this sale of lot ${x.lot.id} (${x.lot.title}, ${eur(x.amount)}, ${x.sold_by})?`)) return;
+  if (!confirm(`Undo this sale of lot ${x.lot.id} (${x.count > 1 ? `${x.count} × ` : ""}${x.lot.title}, ${eur(x.amount)}, ${x.sold_by})?`)) return;
   const { data, error } = await team.rpc("undo_sale", { p_sale: x.id });
   if (error || !data?.ok) {
     await refresh();
