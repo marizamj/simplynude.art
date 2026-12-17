@@ -123,6 +123,8 @@ function selectTab(t, focus = false) {
   applyTabs();
   if (focus) document.getElementById(`tab-${t}`).focus();
 }
+// Back/forward or an edited address bar switch tabs too.
+addEventListener("hashchange", () => { tab = location.hash === "#buy" ? "fixed" : "auction"; applyTabs(); });
 for (const t of ["auction", "fixed"]) {
   document.getElementById(`tab-${t}`).addEventListener("click", () => selectTab(t));
   document.getElementById(`tab-${t}`).addEventListener("keydown", (ev) => {
