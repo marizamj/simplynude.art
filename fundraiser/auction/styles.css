@@ -56,7 +56,8 @@ body.screen .flash { animation: flashdark 2.5s ease-out; }
 /* Fixed-price items */
 #fixedSec > p { margin:0 0 16px; }
 .badge { align-self:flex-start; padding:2px 10px; border-radius:999px; background:var(--ink); color:#fff; font-size:13px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
-.card.sold img, .card.sold .ph { opacity:.55; }
+.card.sold { opacity:.6; cursor:default; background:transparent; }
+.card.sold img { filter:grayscale(1); }
 .box.sold .big { text-decoration: line-through; color: var(--mute); }
 /* Tabs (catalogue, team page) */
 .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto; }

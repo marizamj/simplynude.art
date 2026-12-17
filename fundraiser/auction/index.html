@@ -44,7 +44,11 @@ let closesAt = null, opensAt = null;
 function card(a) {
   const img = safeImg(a.image_url);
   if (a.sale_type === "fixed") {
-    return el("a", { class: `card${a.sold_at ? " sold" : ""}`, href: `art.html?id=${a.id}` },
+    // Sold out: shown greyed out and not clickable.
+    const props = a.sold_at
+      ? { class: "card sold", "aria-disabled": "true" }
+      : { class: "card", href: `art.html?id=${a.id}` };
+    return el(a.sold_at ? "div" : "a", props,
       img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
       el("div", { class: "body" },
         el("span", { class: "lot", text: `Lot ${a.id}` }),
@@ -76,7 +80,8 @@ async function refresh(changedId) {
       return applyTabs();
     }
     closesAt = rows[0].closes_at; opensAt = rows[0].opens_at;
-    const auction = rows.filter((a) => a.sale_type !== "fixed"), fixed = rows.filter((a) => a.sale_type === "fixed");
+    const auction = rows.filter((a) => a.sale_type !== "fixed");
+    const fixed = rows.filter((a) => a.sale_type === "fixed").sort((x, y) => !!x.sold_at - !!y.sold_at); // sold out last
     const build = (a) => {
       const c = card(a);
       if (changedId === a.id) c.classList.add("flash");

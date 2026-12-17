@@ -22,6 +22,8 @@ await a.waitForSelector(".card");
 ok((await a.locator("#grid .card").count()) === 2, "catalogue shows 2 visible lots (hidden lot excluded)");
 ok((await a.locator("#fixedGrid .card").count()) === 2, "fixed-price items listed under Buy at the party");
 ok((await a.textContent("#fixedGrid")).includes("Sold"), "sold item has a Sold badge");
+ok((await a.locator("#fixedGrid .card.sold").getAttribute("aria-disabled")) === "true" && (await a.locator("#fixedGrid a.card.sold").count()) === 0, "sold-out item is disabled, not a link");
+ok((await a.locator("#fixedGrid .card").last().textContent()).includes("Small print"), "sold-out items come last");
 ok((await a.textContent("#fixedGrid")).includes("3 of 5 left"), "fixed item with a quantity shows how many are left");
 ok(await a.isVisible("#tabs") && await a.isVisible("#grid") && !(await a.isVisible("#fixedGrid")), "catalogue opens on the Silent auction tab");
 await a.click("#tab-fixed");
