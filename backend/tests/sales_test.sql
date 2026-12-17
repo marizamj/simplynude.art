@@ -60,5 +60,25 @@ rollback;
 
 select t_assert(t_fails($$update artworks set sold_at = now(), paid_via = null, sold_by = null where id = 21$$), 'sold needs payment and name (constraint)');
 
+-- ── The exact writes admin.html sends ────────────────────────────────
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"email":"marie@example.com"}';
+select t_assert(not t_fails($$insert into artworks (id, title, artist, medium, size, description, image_url, visible, sale_type, min_bid, step, price)
+  values (40, 'A', 'B', null, null, null, null, false, 'auction', 50, 10, null)$$), 'admin page: new auction lot');
+select t_assert(not t_fails($$insert into artworks (id, title, artist, medium, size, description, image_url, visible, sale_type, price, min_bid)
+  values (41, 'C', 'D', null, null, null, null, false, 'fixed', 12.5, null)$$), 'admin page: new fixed item');
+select t_assert(t_count($$update artworks set title = 'A2', artist = 'B', medium = null, size = null, description = null, image_url = null,
+  visible = true, sale_type = 'auction', min_bid = 60, step = 5, price = null where id = 40$$) = 1, 'admin page: edit auction lot');
+select t_assert(t_count($$update artworks set title = 'C2', artist = 'D', medium = null, size = null, description = null, image_url = null,
+  visible = true, sale_type = 'fixed', price = 15, min_bid = null where id = 41$$) = 1, 'admin page: edit fixed item');
+select t_assert(t_count($$update artworks set visible = false where id = 40$$) = 1, 'admin page: hide');
+select t_assert((select count(*) from artworks where id in (40, 41)) = 2, 'admin reads hidden lots');
+rollback;
+begin;
+set local role anon;
+select t_assert((select count(*) from artworks where not visible) = 0, 'anon still sees only visible lots');
+rollback;
+
 drop function public.t_assert(boolean, text), public.t_fails(text), public.t_count(text);
 select 'ALL SALES DESK TESTS PASSED';

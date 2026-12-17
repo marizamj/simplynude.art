@@ -19,9 +19,20 @@ const a = await ctxA.newPage();
 a.on("pageerror", (e) => errorsSeen.push(String(e)));
 await a.goto(`${BASE}/index.html`);
 await a.waitForSelector(".card");
-ok((await a.locator(".card").count()) === 2, "catalogue shows 2 visible lots (hidden lot excluded)");
+ok((await a.locator("#grid .card").count()) === 2, "catalogue shows 2 visible lots (hidden lot excluded)");
+ok((await a.locator("#fixedGrid .card").count()) === 2, "fixed-price items listed under Buy at the party");
+ok((await a.textContent("#fixedGrid")).includes("Sold"), "sold item has a Sold badge");
 ok((await a.textContent("#grid")).includes("Starts at"), "catalogue shows starting price");
 await a.screenshot({ path: new URL("catalogue.png", shots).pathname, fullPage: true });
+
+// ── Fixed-price item: price, no bid form, server refuses bids
+await a.goto(`${BASE}/art.html?id=10`);
+await a.waitForSelector("#fixedBox:not([hidden])");
+ok((await a.textContent("#fixedPrice")).includes("25"), "fixed item shows its price");
+ok(!(await a.isVisible("#f")), "fixed item has no bid form");
+const refused = await a.evaluate(async () => (await import("./app.js")).placeBid({
+  artwork_id: 10, amount: 30, name: "Ann Smith", display_name: "Ann", email: "ann@example.nl", phone: "", consent: true, website: "" }));
+ok(refused.ok !== true, "server refuses a bid on a fixed-price item");
 
 // ── Artwork page, bad input
 await a.goto(`${BASE}/art.html?id=7`);
@@ -95,6 +106,7 @@ scr.on("pageerror", (e) => errorsSeen.push(String(e)));
 await scr.goto(`${BASE}/screen.html`);
 await scr.waitForSelector(".card");
 ok((await scr.textContent("#grid")).includes("Bob"), "screen shows leader");
+ok(!(await scr.textContent("#grid")).includes("Goat mug"), "screen leaves out fixed-price items");
 await scr.screenshot({ path: new URL("screen.png", shots).pathname });
 
 ok(errorsSeen.length === 0, `no JS errors on any page ${errorsSeen.join(" | ")}`);

@@ -63,7 +63,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
 
 **Set up once:**
-1. Run `20261217000000_team_catalogue.sql`, `20261217010000_fixed_price.sql` and `20261217020000_sales_desk.sql` in the SQL editor, then:
+1. Run the four `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy) in the SQL editor, then:
    ```sql
    insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
    ```

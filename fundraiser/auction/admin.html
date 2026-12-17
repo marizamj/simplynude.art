@@ -291,19 +291,21 @@ $("ed").addEventListener("submit", async (ev) => {
   if (!fixed && !(minBid > 0)) errs.push("Starting bid must be above 0.");
   if (!fixed && !(step > 0)) errs.push("Bid step must be above 0.");
   if (v.image_url && !v.image_url.startsWith("https://")) errs.push("Photo URL must start with https://");
+  const was = editing == null ? null : lots.find((a) => a.id === editing);
+  if (was?.sold_at && !fixed) errs.push("This item is sold. Undo the sale on the sales desk before making it an auction lot.");
   if (errs.length) return ($("edErr").textContent = errs.join(" "));
 
   const row = {
     title: v.title, artist: v.artist, medium: v.medium || null, size: v.size || null,
     description: v.description || null, image_url: v.image_url || null,
     visible: $("f-visible").checked, sale_type: v.sale_type,
-    ...(fixed ? { price: Math.round(price * 100) / 100, min_bid: null } : { min_bid: minBid, step, price: null, sold_at: null }),
+    // Sales (sold_at) only change through the sales desk.
+    ...(fixed ? { price: Math.round(price * 100) / 100, min_bid: null } : { min_bid: minBid, step, price: null }),
   };
   $("save").disabled = true;
   try {
     if (editing == null) {
-      const { sold_at, ...newRow } = row; // new lots are never sold yet
-      const { error } = await team.from("artworks").insert({ id, ...newRow });
+      const { error } = await team.from("artworks").insert({ id, ...row });
       if (error) throw error.code === "23505" ? new Error(`Lot ${id} already exists. Pick another number.`) : error;
       if (fromSubmission) {
         const { error: e2 } = await team.from("submissions")
