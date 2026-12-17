@@ -30,6 +30,7 @@ await a.goto(`${BASE}/art.html?id=10`);
 await a.waitForSelector("#fixedBox:not([hidden])");
 ok((await a.textContent("#fixedPrice")).includes("25"), "fixed item shows its price");
 ok(!(await a.isVisible("#f")), "fixed item has no bid form");
+ok((await a.textContent("#fixedBox")).includes("not tax-deductible"), "fixed item shows the non-ANBI note");
 const refused = await a.evaluate(async () => (await import("./app.js")).placeBid({
   artwork_id: 10, amount: 30, name: "Ann Smith", display_name: "Ann", email: "ann@example.nl", phone: "", consent: true, website: "" }));
 ok(refused.ok !== true, "server refuses a bid on a fixed-price item");
@@ -38,6 +39,7 @@ ok(refused.ok !== true, "server refuses a bid on a fixed-price item");
 await a.goto(`${BASE}/art.html?id=7`);
 await a.waitForSelector("#main:not([hidden])");
 ok((await a.textContent("#t")) === "Fog over the IJ", "artwork title rendered");
+ok(await a.isVisible("#f .not-anbi"), "bid form shows the non-ANBI note");
 ok((await a.inputValue("#amount")) === "100", "amount prefilled with minimum");
 await a.fill("#name", "asdf");
 await a.fill("#email", "ann@qwkjhqwe.com");
