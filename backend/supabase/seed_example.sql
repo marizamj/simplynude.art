@@ -1,7 +1,7 @@
 -- Example setup. Edit and run in the Supabase SQL editor.
 -- Times are Amsterdam local: the auction closes at 22:00 on the party night.
 insert into settings (title, opens_at, closes_at, max_bid)
-values ('Art auction for Nadia', '2026-12-13 12:00 Europe/Amsterdam', '2026-12-20 22:00 Europe/Amsterdam', 5000)
+values ('Art auction for Nadia', '2026-12-13 12:00 Europe/Amsterdam', '2027-01-09 22:00 Europe/Amsterdam', 5000)
 on conflict (id) do update set title = excluded.title, opens_at = excluded.opens_at,
   closes_at = excluded.closes_at, max_bid = excluded.max_bid;
 

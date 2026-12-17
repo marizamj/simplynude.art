@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Labels · print</title>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* A4, 2 × 4 labels of 105 × 74.25 mm: cut along the dashed lines, or print on 8-up A4 label sheets. */
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E4E1EA; color: #1E1B2E; font-family: Inter, system-ui, sans-serif; }
+  .controls { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+              padding: 12px 20px; background: #fff; border-bottom: 1px solid #DCD8E4; font-size: 15px; }
+  .controls button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #1F5C5A; color: #fff; cursor: pointer; }
+  .controls .muted { color: #5A5570; }
+  .controls label { display: flex; align-items: center; gap: 6px; }
+  #err { color: #9A3B1E; font-weight: 500; }
+  .sheets { padding: 24px 0; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .sheet { width: 210mm; height: 297mm; background: #fff; display: grid;
+           grid-template-columns: repeat(2, 105mm); grid-template-rows: repeat(4, 74.25mm);
+           box-shadow: 0 2px 12px rgba(0,0,0,.12); overflow: hidden; }
+  .label { position: relative; padding: 8mm 7mm 7mm 8mm; display: grid; grid-template-columns: 1fr 36mm; gap: 5mm; overflow: hidden; }
+  .cut .label { outline: 0.2mm dashed #B9B4C6; outline-offset: -0.1mm; }
+  .label .text { display: flex; flex-direction: column; min-width: 0; }
+  .label .lotno { font-size: 9pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #5A5570; }
+  .label .title { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 17pt; line-height: 1.1; margin-top: 2mm;
+                  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .label .artist { font-size: 11pt; margin-top: 2mm; overflow-wrap: anywhere; }
+  .label .meta { font-size: 8.5pt; color: #5A5570; margin-top: 1mm; overflow-wrap: anywhere; }
+  .label .cta { margin-top: auto; font-size: 10pt; font-weight: 600; }
+  .label .cta.fixed { display: flex; flex-direction: column; gap: 0.5mm; }
+  .label .cta .price { font-family: Fraunces, Georgia, serif; font-size: 20pt; line-height: 1; }
+  .label .qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5mm; }
+  .label .qr svg { width: 36mm; height: 36mm; display: block; }
+  .label .url { font-size: 7.5pt; color: #3D3852; text-align: center; overflow-wrap: anywhere; }
+  .label.hiddenlot::after { content: "HIDDEN ONLINE"; position: absolute; top: 3mm; right: 4mm; font-size: 7pt; font-weight: 600; color: #9A3B1E; }
+  @media print {
+    body { background: #fff; }
+    .controls { display: none; }
+    .sheets { padding: 0; gap: 0; }
+    .sheet { box-shadow: none; break-after: page; }
+    .label.hiddenlot::after { content: none; }
+  }
+</style>
+</head>
+<body>
+<div class="controls">
+  <button id="printBtn">Print</button>
+  <label><input type="checkbox" id="cut" checked> Cut lines</label>
+  <label><input type="checkbox" id="meta" checked> Medium and size</label>
+  <span id="info" class="muted"></span>
+  <span id="err" role="alert"></span>
+</div>
+<div id="sheets" class="sheets"></div>
+
+<script type="module">
+import { el, eur } from "./app.js";
+import { loadLots, lotUrl } from "./team.js";
+
+const NS = "http://www.w3.org/2000/svg";
+const PER_SHEET = 8;
+
+/** QR code as an SVG: one path, crisp at any print size. Error correction M, 4-module quiet zone. */
+function qrSvg(text) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 4, size = n + q * 2;
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `QR code for ${text}`);
+  const bg = document.createElementNS(NS, "rect");
+  bg.setAttribute("width", size); bg.setAttribute("height", size); bg.setAttribute("fill", "#fff");
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", d); p.setAttribute("fill", "#000");
+  svg.append(bg, p);
+  return svg;
+}
+
+function label(a) {
+  const url = lotUrl(a.id);
+  const meta = [a.medium, a.size].filter(Boolean).join(" · ");
+  return el("div", { class: `label${a.visible ? "" : " hiddenlot"}` },
+    el("div", { class: "text" },
+      el("span", { class: "lotno", text: `Lot ${a.id}` }),
+      el("span", { class: "title", text: a.title }),
+      el("span", { class: "artist", text: a.artist }),
+      meta ? el("span", { class: "meta", text: meta }) : null,
+      a.sale_type === "fixed"
+        ? el("span", { class: "cta fixed" }, el("span", { class: "price", text: eur(a.price) }), el("span", { text: "Pay at the desk" }))
+        : el("span", { class: "cta", text: "Scan to bid" })),
+    el("div", { class: "qr" }, qrSvg(url), el("span", { class: "url", text: url.replace(/^https:\/\//, "") })),
+  );
+}
+
+async function render() {
+  const ids = (new URLSearchParams(location.search).get("ids") || "")
+    .split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  let lots;
+  try { lots = await loadLots(ids.length ? ids : null); }
+  catch (e) { document.getElementById("err").textContent = e.message; return; }
+  const box = document.getElementById("sheets");
+  box.replaceChildren();
+  for (let i = 0; i < lots.length; i += PER_SHEET) {
+    box.append(el("div", { class: "sheet" }, lots.slice(i, i + PER_SHEET).map(label)));
+  }
+  const hidden = lots.filter((a) => !a.visible).length;
+  document.getElementById("info").textContent =
+    `${lots.length} label${lots.length === 1 ? "" : "s"} on ${Math.ceil(lots.length / PER_SHEET)} A4 sheet${lots.length > PER_SHEET ? "s" : ""}` +
+    (hidden ? ` · ${hidden} hidden online (QR won't work until shown)` : "") +
+    (ids.length && lots.length < ids.length ? ` · ${ids.length - lots.length} not found (sign in on the catalogue page to include hidden lots)` : "");
+  if (!lots.length) box.append(el("p", { text: "No lots to print." }));
+}
+
+const sheets = document.getElementById("sheets");
+const sync = () => {
+  sheets.classList.toggle("cut", document.getElementById("cut").checked);
+  sheets.querySelectorAll(".meta").forEach((m) => { m.hidden = !document.getElementById("meta").checked; });
+};
+document.getElementById("cut").addEventListener("change", sync);
+document.getElementById("meta").addEventListener("change", sync);
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+await render();
+sync();
+</script>
+</body>
+</html>

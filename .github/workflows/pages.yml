@@ -23,7 +23,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html assets fundraiser .nojekyll _site/
+          cp -r index.html assets fundraiser lot .nojekyll _site/
           # When moving to simplynude.art: rename CNAME.later to CNAME and uncomment:
           # cp CNAME _site/
       - uses: actions/configure-pages@v5

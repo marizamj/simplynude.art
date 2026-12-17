@@ -34,7 +34,7 @@ document.getElementById("hint").textContent = `Bid at ${location.host}${location
 let closesAt = null, opensAt = null;
 async function refresh(changed) {
   try {
-    const rows = await loadStatus();
+    const rows = (await loadStatus()).filter((a) => a.sale_type !== "fixed"); // the screen shows the auction only
     closesAt = rows[0]?.closes_at; opensAt = rows[0]?.opens_at;
     document.getElementById("grid").replaceChildren(...rows.map((a) => {
       const img = safeImg(a.image_url);

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Catalogue · team</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/supabase.js"></script>
+<style>
+  textarea, select { font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:6px; background:#fff; }
+  textarea { min-height:96px; resize:vertical; }
+  section { margin-bottom:32px; }
+  section > h2 { font-size:24px; margin-bottom:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px) { .two { grid-template-columns:1fr; } }
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .item { display:flex; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+  .item .grow { flex:1; min-width:0; }
+  .item .grow strong, .item .grow span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item.hidden-lot { opacity:.6; }
+  .item button { min-height:40px; padding:0 16px; }
+  .item input[type=checkbox] { width:22px; height:22px; flex:none; }
+  .lotno { font-weight:600; min-width:2.5em; color:var(--mute); }
+  .toggle { display:flex; flex-direction:row; align-items:center; gap:6px; font-weight:400; font-size:14px; white-space:nowrap; }
+  @media (max-width:560px) {
+    .item { flex-wrap:wrap; }
+    .item .grow { flex:1 1 55%; }
+    .item .grow strong, .item .grow span { white-space:normal; }
+    .item .toggle { margin-left:auto; }
+  }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  .bar .grow { flex:1; }
+  .warn { background:#FCE5CD; color:var(--warn); padding:10px 14px; border-radius:6px; font-size:14px; font-weight:500; }
+  .warn:empty { display:none; }
+  #editor { scroll-margin-top:16px; }
+  #ed.is-fixed .auction-only, #ed:not(.is-fixed) .fixed-only { display:none; }
+  .item .grow .tag { display:inline-block; white-space:nowrap; }
+  .tag { font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; background:var(--line); margin-left:6px; vertical-align:middle; }
+  .tag.sold { background:var(--ink); color:#fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Catalogue</h1>
+    <span class="row" style="align-items:baseline; gap:12px">
+      <a id="deskLink" href="desk.html" hidden>Sales desk</a>
+      <span id="who" class="muted small"></span>
+      <button id="signout" class="ghost" hidden>Sign out</button>
+    </span>
+  </header>
+  <p id="msg" class="notice" role="status"></p>
+  <p id="err" class="notice bad" role="alert"></p>
+
+  <!-- Sign in -->
+  <section id="signin" hidden>
+    <div class="box" style="max-width:480px">
+      <h2 style="font-size:24px; margin-bottom:8px">Team sign-in</h2>
+      <p class="muted">Enter the team password. You stay signed in on this device.</p>
+      <form id="signinForm" novalidate>
+        <input type="text" name="username" autocomplete="username" value="team" hidden>
+        <label>Password <input id="signinPassword" type="password" autocomplete="current-password" required></label>
+        <button id="signinBtn">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="notTeam" hidden>
+    <p class="notice bad">This account can only record sales. Use the <a href="desk.html">sales desk</a>, or sign out and sign in with the team password.</p>
+  </section>
+
+  <div id="app" hidden>
+    <!-- Editor -->
+    <section id="editor" hidden>
+      <div class="box">
+        <h2 id="edTitle" style="font-size:24px; margin-bottom:12px">New lot</h2>
+        <p id="edWarn" class="warn"></p>
+        <form id="ed" novalidate>
+          <div class="two">
+            <label>Lot number <input id="f-id" type="number" min="1" step="1" required></label>
+            <label class="toggle" style="align-self:end; min-height:48px"><input id="f-visible" type="checkbox"> Show in the online catalogue (biddable)</label>
+          </div>
+          <div class="two">
+            <label>Title <input id="f-title" type="text" maxlength="200" required></label>
+            <label>Artist <input id="f-artist" type="text" maxlength="200" required></label>
+          </div>
+          <div class="two">
+            <label>Medium <input id="f-medium" type="text" maxlength="200" placeholder="Photograph, giclée print"></label>
+            <label>Size <input id="f-size" type="text" maxlength="100" placeholder="40 × 50 cm"></label>
+          </div>
+          <label>Description <textarea id="f-description" maxlength="2000"></textarea></label>
+          <label>Photo URL <span class="muted small">A public https link, e.g. from the Supabase Storage bucket "art".</span>
+            <input id="f-image_url" type="text" inputmode="url" placeholder="https://…"></label>
+          <div class="two">
+            <label>Sold as
+              <select id="f-sale_type">
+                <option value="auction">Silent auction (online bids)</option>
+                <option value="fixed">Fixed price (at the party)</option>
+              </select>
+            </label>
+            <label class="fixed-only">Price (€) <input id="f-price" type="number" min="1" step="0.5"></label>
+          </div>
+          <div class="two auction-only">
+            <label>Starting bid (€) <input id="f-min_bid" type="number" min="1" step="1"></label>
+            <label>Bid step (€) <input id="f-step" type="number" min="1" step="1"></label>
+          </div>
+          <p id="edErr" class="err" role="alert"></p>
+          <div class="row">
+            <button id="save">Save</button>
+            <button type="button" id="cancel" class="ghost">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Open call -->
+    <section>
+      <h2>From the open call</h2>
+      <p class="muted small">Submissions not in the catalogue yet. "Make a lot" fills in the form; saving links the submission to the lot and marks it accepted.</p>
+      <div id="subs" class="list"></div>
+    </section>
+
+    <!-- Lots -->
+    <section>
+      <h2>Lots</h2>
+      <div class="bar">
+        <button id="add">Add a lot</button>
+        <span class="grow"></span>
+        <label class="toggle"><input id="selAll" type="checkbox"> Select all</label>
+        <button id="print" class="ghost">Print labels for selected</button>
+      </div>
+      <div id="lots" class="list"></div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { el, eur } from "./app.js";
+import { team, teamState, signIn, loadLots } from "./team.js";
+
+const $ = (id) => document.getElementById(id);
+const show = (id, on = true) => { $(id).hidden = !on; };
+const say = (t) => { $("msg").textContent = t; $("err").textContent = ""; };
+const fail = (e) => { $("err").textContent = typeof e === "string" ? e : (e?.message || "Something went wrong."); };
+
+let lots = [];
+let editing = null;      // null = new lot, otherwise the lot id being edited
+let fromSubmission = null;
+
+// ── Sign-in ─────────────────────────────────────────────────────────
+$("signinForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const pw = $("signinPassword").value;
+  if (!pw) return fail("Enter the team password.");
+  $("signinBtn").disabled = true;
+  try { await signIn(pw); $("signinPassword").value = ""; $("err").textContent = ""; await start(); }
+  catch (e) { fail(e); $("signinPassword").select(); }
+  finally { $("signinBtn").disabled = false; }
+});
+$("signout").addEventListener("click", async () => { await team.auth.signOut(); location.reload(); });
+
+async function start() {
+  let s;
+  try { s = await teamState(); } catch (e) { return fail(e); }
+  show("signin", s.state === "signed-out");
+  show("notTeam", s.state === "not-team");
+  show("app", s.state === "team");
+  show("signout", s.state !== "signed-out");
+  show("deskLink", s.state === "team");
+  $("who").textContent = s.state === "team" ? "Signed in as team" : "";
+  if (s.state === "team") await refresh();
+}
+
+// ── Data ────────────────────────────────────────────────────────────
+async function refresh() {
+  try {
+    const [l, subs] = await Promise.all([loadLots(), loadSubmissions()]);
+    lots = l;
+    renderLots();
+    renderSubs(subs);
+  } catch (e) { fail(e); }
+}
+
+async function loadSubmissions() {
+  const { data, error } = await team.from("submissions")
+    .select("id, created_at, artist_name, title, medium, size, year, description, sale_type, price, in_catalogue, status")
+    .is("lot_id", null).in("status", ["new", "accepted"])
+    .order("created_at");
+  if (error) throw error;
+  return data;
+}
+
+const nextId = () => lots.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+
+// ── Lists ───────────────────────────────────────────────────────────
+const saleLabel = { auction: "auction", fixed: "fixed price", either: "auction or fixed" };
+
+function renderSubs(subs) {
+  const box = $("subs");
+  box.replaceChildren(...subs.map((s) => el("div", { class: "item" },
+    el("div", { class: "grow" },
+      el("strong", { text: `${s.title} — ${s.artist_name}` }),
+      el("span", { class: "muted small", text: [s.medium, saleLabel[s.sale_type], s.price ? eur(s.price) : null, s.status === "accepted" ? "accepted" : null].filter(Boolean).join(" · ") })),
+    el("button", { class: "ghost", onclick: () => openEditor(null, s), text: "Make a lot" }),
+  )));
+  if (!subs.length) box.append(el("p", { class: "muted", text: "Nothing waiting." }));
+}
+
+function renderLots() {
+  const box = $("lots");
+  box.replaceChildren(...lots.map((a) => el("div", { class: `item${a.visible ? "" : " hidden-lot"}` },
+    el("input", { type: "checkbox", class: "pick", "data-id": a.id, "aria-label": `Select lot ${a.id} for labels` }),
+    el("span", { class: "lotno", text: a.id }),
+    el("div", { class: "grow" },
+      el("strong", {}, a.title,
+        a.sale_type === "fixed" ? el("span", { class: `tag${a.sold_at ? " sold" : ""}`, text: a.sold_at ? "Sold" : "Fixed" }) : null),
+      el("span", { class: "muted small", text: a.sale_type === "fixed" ? `${a.artist} · ${eur(a.price)}` : `${a.artist} · from ${eur(a.min_bid)}` })),
+    el("label", { class: "toggle" },
+      el("input", { type: "checkbox", checked: a.visible, onchange: (ev) => setVisible(a, ev.target) }),
+      "Shown"),
+    el("button", { class: "ghost", onclick: () => openEditor(a), text: "Edit" }),
+  )));
+  if (!lots.length) box.append(el("p", { class: "muted", text: "No lots yet." }));
+  $("selAll").checked = false;
+}
+
+async function setVisible(a, box) {
+  box.disabled = true;
+  const { error } = await team.from("artworks").update({ visible: box.checked }).eq("id", a.id);
+  box.disabled = false;
+  if (error) { box.checked = !box.checked; return fail(error); }
+  a.visible = box.checked;
+  box.closest(".item").classList.toggle("hidden-lot", !a.visible);
+  say(`Lot ${a.id} is now ${a.visible ? "shown" : "hidden"}.`);
+}
+
+$("selAll").addEventListener("change", (ev) => document.querySelectorAll(".pick").forEach((c) => { c.checked = ev.target.checked; }));
+$("print").addEventListener("click", () => {
+  const ids = [...document.querySelectorAll(".pick:checked")].map((c) => c.dataset.id);
+  if (!ids.length) return fail("Select the lots you want labels for.");
+  window.open(`labels.html?ids=${ids.join(",")}`, "_blank");
+});
+
+// ── Editor ──────────────────────────────────────────────────────────
+const fields = ["id", "title", "artist", "medium", "size", "description", "image_url", "min_bid", "step", "price", "sale_type"];
+const syncSaleType = () => $("ed").classList.toggle("is-fixed", $("f-sale_type").value === "fixed");
+$("f-sale_type").addEventListener("change", syncSaleType);
+
+function openEditor(lot, sub = null) {
+  editing = lot ? lot.id : null;
+  fromSubmission = sub;
+  $("edErr").textContent = "";
+  const v = lot ?? {
+    id: nextId(), visible: false, step: 10,
+    title: sub?.title ?? "", artist: sub?.artist_name ?? "",
+    medium: sub ? [sub.medium, sub.year].filter(Boolean).join(", ") : "",
+    size: sub?.size ?? "", description: sub?.description ?? "",
+    sale_type: sub?.sale_type === "fixed" ? "fixed" : "auction",
+    min_bid: sub && sub.sale_type !== "fixed" ? sub.price ?? "" : "",
+    price: sub?.sale_type === "fixed" ? sub.price ?? "" : "",
+  };
+  for (const f of fields) $(`f-${f}`).value = v[f] ?? "";
+  if (!$("f-step").value) $("f-step").value = 10;
+  syncSaleType();
+  $("f-visible").checked = !!v.visible;
+  $("f-id").disabled = !!lot;
+  $("edTitle").textContent = lot ? `Edit lot ${lot.id}` : sub ? `New lot from ${sub.artist_name}'s submission` : "New lot";
+  const warns = [];
+  if (sub && !sub.in_catalogue) warns.push("The artist asked to be left out of the online catalogue — check with them how to handle bidding.");
+  if (sub?.sale_type === "either") warns.push("The artist is fine with auction or fixed price: pick one under \"Sold as\". Their suggested price is filled in as the starting bid.");
+  $("edWarn").textContent = warns.join(" ");
+  show("editor");
+  $("editor").scrollIntoView({ behavior: "smooth" });
+  $("f-title").focus({ preventScroll: true });
+}
+
+$("add").addEventListener("click", () => openEditor(null));
+$("cancel").addEventListener("click", () => show("editor", false));
+
+$("ed").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const v = Object.fromEntries(fields.map((f) => [f, $(`f-${f}`).value.trim()]));
+  const errs = [];
+  const id = Number(v.id), minBid = Number(v.min_bid), step = Number(v.step), price = Number(v.price);
+  const fixed = v.sale_type === "fixed";
+  if (!Number.isInteger(id) || id < 1) errs.push("Lot number must be a whole number above 0.");
+  if (!v.title) errs.push("Title is required.");
+  if (!v.artist) errs.push("Artist is required.");
+  if (fixed && !(price > 0)) errs.push("Price must be above 0.");
+  if (!fixed && !(minBid > 0)) errs.push("Starting bid must be above 0.");
+  if (!fixed && !(step > 0)) errs.push("Bid step must be above 0.");
+  if (v.image_url && !v.image_url.startsWith("https://")) errs.push("Photo URL must start with https://");
+  const was = editing == null ? null : lots.find((a) => a.id === editing);
+  if (was?.sold_at && !fixed) errs.push("This item is sold. Undo the sale on the sales desk before making it an auction lot.");
+  if (errs.length) return ($("edErr").textContent = errs.join(" "));
+
+  const row = {
+    title: v.title, artist: v.artist, medium: v.medium || null, size: v.size || null,
+    description: v.description || null, image_url: v.image_url || null,
+    visible: $("f-visible").checked, sale_type: v.sale_type,
+    // Sales (sold_at) only change through the sales desk.
+    ...(fixed ? { price: Math.round(price * 100) / 100, min_bid: null } : { min_bid: minBid, step, price: null }),
+  };
+  $("save").disabled = true;
+  try {
+    if (editing == null) {
+      const { error } = await team.from("artworks").insert({ id, ...row });
+      if (error) throw error.code === "23505" ? new Error(`Lot ${id} already exists. Pick another number.`) : error;
+      if (fromSubmission) {
+        const { error: e2 } = await team.from("submissions")
+          .update({ lot_id: id, status: "accepted" }).eq("id", fromSubmission.id);
+        if (e2) throw new Error(`Lot ${id} saved, but linking the submission failed: ${e2.message}`);
+      }
+      say(`Lot ${id} added${row.visible ? "" : " (hidden for now)"}.`);
+    } else {
+      const { error } = await team.from("artworks").update(row).eq("id", editing);
+      if (error) throw error;
+      say(`Lot ${editing} saved.`);
+    }
+    show("editor", false);
+    await refresh();
+  } catch (e) {
+    $("edErr").textContent = e.message || String(e);
+  } finally {
+    $("save").disabled = false;
+  }
+});
+
+start();
+</script>
+</body>
+</html>

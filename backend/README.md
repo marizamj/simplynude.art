@@ -9,6 +9,9 @@ fundraiser/auction/       (at the repo root) static site, served at simplynude.a
   index.html              catalogue
   art.html?id=N           artwork page + bid form   ← QR codes point here
   screen.html             venue leaderboard (dark, 1080p)
+  admin.html              team page: add / edit / hide lots, make lots from open-call submissions
+  desk.html               sales desk at the party: mark fixed-price items sold (payment method + who handled it)
+  labels.html?ids=1,2     A4 label sheets (8 per page) with QR codes, opened from admin.html
   config.js               ← put your Supabase URL + anon key here
   vendor/supabase.js      supabase-js, vendored so the site needs no CDN
 backend/supabase/
@@ -53,11 +56,45 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
    ```
    Optional settings: `SMS_QUIET_START` and `SMS_QUIET_END` (hours, default 23 and 9; set them equal to turn quiet hours off) and `SMS_COOLDOWN_MINUTES` (default 10). If you leave out the email or SMS keys, that channel is skipped, and the logs show `skipped`.
 7. **Site:** put the URL and anon/publishable key in `fundraiser/auction/config.js` and push. GitHub Pages publishes it with the rest of the site (see the README at the repo root).
-8. **QR cards:** one per work, linking to `https://simplynude.art/fundraiser/auction/art.html?id=N`. Print the lot number large next to the QR.
+8. **Labels:** on `admin.html`, tick the lots and press **Print labels for selected**. Each label has the lot number, title, artist and a QR code for `https://simplynude.art/lot/?N`, which `/lot/` redirects to that lot's bidding page. The domain comes from `PUBLIC_SITE_URL` in `config.js`, so print them once simplynude.art serves this site. Print at 100% scale (not "fit to page") on matte card, then cut along the dashed lines, or on 8-up A4 label sheets (105 × 74 mm) with cut lines turned off.
 
 **Do a dress rehearsal before the night:**
 - Bid from two phones and check that the outbid email and SMS arrive.
 - Leave `screen.html` running for an hour.
+- Sign in on `admin.html` and `desk.html` on the phones you'll use at the party, mark a test item sold and undo it, and scan a printed label.
+
+## Adding works (team page)
+
+Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
+
+**Set up once:**
+1. Run the five `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private) in the SQL editor, then:
+   ```sql
+   insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
+   ```
+2. **Authentication → Users → Add user → Create new user**, twice, each with its own passphrase (4–5 random words) and **Auto Confirm User** ticked:
+   - `team@simplynude.art` (`TEAM_EMAIL` in `config.js`): full access on `admin.html`
+   - `desk@simplynude.art` (`DESK_EMAIL`): only `desk.html`, for whoever is at the desk
+3. **Authentication → Sign In / Providers:** turn off **Allow new users to sign up**, so these are the only accounts. Under **Email**, turn on **Prevent use of leaked passwords** if your plan offers it.
+
+**How access works:** there are two shared passwords: the team password (full access) and the desk password (sales only). Supabase checks the password and rate-limits attempts; passwords are never in the site's code. Only emails in `team_members` get anything beyond what the public sees (`is_team()` in row-level security). The team can read every lot (hidden too), add lots, edit them and show/hide them. Lots can't be deleted or renumbered from the page, because bids hang off the lot number: hide a lot instead. From submissions the team sees the work details but not the artist's email or IP hash, and can only set `status` and `lot_id`. Bidders' contacts stay dashboard-only.
+
+**The desk account** can only read lots and call `record_sale` / `undo_sale`. It can't add, edit or hide lots, and it can't see submissions. The team password also works on `desk.html`.
+
+**Changing a password** (someone leaves, or after the party): Authentication → Users → that user → change the password, then sign out every device, since phones that are already signed in otherwise stay signed in:
+```sql
+delete from auth.sessions where user_id = (select id from auth.users where email = 'team@simplynude.art'); -- or desk@…
+```
+Signed-in pages stop working within an hour (when their current token expires) and ask for the new password.
+
+**Fixed-price items** live in the same table with `sale_type = 'fixed'` and a `price`. A lot that already has bids can't be switched between auction and fixed price. They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for, the desk taps **Sold** on `desk.html`, picks how it was paid (cash, Tikkie, card, or other with a note) and enters their name, which the phone remembers. The catalogue then shows a Sold badge. Two phones can't sell the same item twice: the second one is told who sold it. A sale can be undone from the Sold list. The top of the page shows the total and a split per payment method, for counting the cash box at the end. For a full list afterwards:
+```sql
+select a.id, a.title, a.artist, a.price, s.paid_via, s.sale_note, s.sold_by, a.sold_at at time zone 'Europe/Amsterdam' as sold_at
+from artworks a join sales s on s.artwork_id = a.id order by a.sold_at;
+```
+Whether an item is sold is public (`artworks.sold_at`, for the badge); how it was paid and who handled it are in `sales`, which only the desk and team accounts can read.
+
+**Using it:** "Make a lot" on an open-call submission fills in the form; saving creates the lot and marks the submission accepted with its `lot_id`. "Add a lot" is for everything else. New lots start hidden; tick **Shown** when the photo and details are ready, which also makes them biddable.
 
 ## On the night
 
@@ -94,7 +131,7 @@ sudo raspi-config nonint do_blanking 1
 
 ```bash
 npm install                 # test deps (postgres client, supabase-js types)
-./tests/run_all.sh          # DB rules, 30-way concurrency, validation, notifications, integration
+./tests/run_all.sh          # DB rules (incl. team, fixed-price and sales desk access), 30-way concurrency, validation, notifications, integration
 ./tests/run_e2e.sh          # real browser against the real handler + Postgres (needs Playwright + Chrome)
 ```
 

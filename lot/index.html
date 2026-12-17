@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art auction</title>
+<meta name="robots" content="noindex">
+<script>
+  // Short link on artwork labels: /lot/?7 → the bidding page for lot 7.
+  var id = (location.search.match(/^\?(?:id=)?(\d{1,5})$/) || [])[1];
+  location.replace("../fundraiser/auction/" + (id ? "art.html?id=" + id : ""));
+</script>
+</head>
+<body><p><a href="../fundraiser/auction/">Go to the art auction</a></p></body>
+</html>
