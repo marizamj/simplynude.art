@@ -27,12 +27,13 @@ select t_assert((select count(*) from submissions) = 0, 'desk sees no submission
 select t_assert((record_sale(20, 'bitcoin', 'Anna')->>'error') = 'bad_payment', 'unknown payment method rejected');
 select t_assert((record_sale(20, 'tikkie', '  ')->>'error') = 'bad_name', 'handler name required');
 select t_assert((record_sale(20, 'tikkie', ' Anna ', '')->>'ok')::bool, 'desk records a sale');
-select t_assert((select paid_via = 'tikkie' and sold_by = 'Anna' and sale_note is null and sold_at is not null from artworks where id = 20), 'sale details stored, name trimmed');
+select t_assert((select s.paid_via = 'tikkie' and s.sold_by = 'Anna' and s.sale_note is null and a.sold_at is not null from artworks a join sales s on s.artwork_id = a.id where a.id = 20), 'sale details stored, name trimmed');
+select t_assert((select count(*) from sales) >= 1, 'desk reads sale details');
 select t_assert((record_sale(20, 'cash', 'Ben')->>'error') = 'already_sold', 'cannot sell twice');
 select t_assert((record_sale(20, 'cash', 'Ben')->>'sold_by') = 'Anna', 'double sale reports who sold it');
 select t_assert((record_sale(1, 'cash', 'Ben')->>'error') = 'not_found', 'auction lot cannot be sold at the desk');
 select t_assert((undo_sale(20)->>'ok')::bool, 'desk undoes a sale');
-select t_assert((select sold_at is null and paid_via is null and sold_by is null from artworks where id = 20), 'undo clears details');
+select t_assert((select sold_at is null from artworks where id = 20) and not exists (select 1 from sales where artwork_id = 20), 'undo clears details');
 select t_assert((record_sale(20, 'other', 'Ben', 'paid by card reader at the bar')->>'ok')::bool, 'other with a note');
 commit;
 
@@ -41,6 +42,8 @@ begin;
 set local role anon;
 select t_assert(t_fails($$select record_sale(20, 'cash', 'x')$$), 'anon cannot record sales');
 select t_assert(t_fails($$select sold_by from artwork_status$$), 'public view has no handler name');
+select t_assert(t_fails($$select * from sales$$), 'public cannot read sale details');
+select t_assert(t_fails($$select sold_by from artworks$$) and t_fails($$select paid_via from artworks$$), 'sale details are not on the public artworks table');
 select t_assert((select sold_at is not null from artwork_status where id = 20), 'public sees it sold');
 rollback;
 begin;
@@ -49,6 +52,7 @@ set local request.jwt.claims = '{"email":"stranger@example.com"}';
 select t_assert((record_sale(21, 'cash', 'x')->>'error') = 'forbidden', 'stranger cannot record sales');
 select t_assert((undo_sale(20)->>'error') = 'forbidden', 'stranger cannot undo sales');
 select t_assert((select count(*) from artworks where id = 21) = 0, 'stranger does not see hidden items');
+select t_assert((select count(*) from sales) = 0, 'stranger sees no sale details');
 rollback;
 
 -- ── Admin can use the desk too ───────────────────────────────────────
@@ -58,7 +62,7 @@ set local request.jwt.claims = '{"email":"marie@example.com"}';
 select t_assert((record_sale(21, 'cash', 'Marie')->>'ok')::bool, 'admin records a sale');
 rollback;
 
-select t_assert(t_fails($$update artworks set sold_at = now(), paid_via = null, sold_by = null where id = 21$$), 'sold needs payment and name (constraint)');
+select t_assert((select count(*) from artworks where sold_at is not null) = (select count(*) from sales), 'every sold item has its sale details');
 
 -- ── The exact writes admin.html sends ────────────────────────────────
 begin;

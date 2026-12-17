@@ -22,7 +22,8 @@ export async function teamState(check = "is_team") {
 export async function signIn(password, email = TEAM_EMAIL) {
   const { error } = await team.auth.signInWithPassword({ email, password });
   if (!error) return;
-  if (error.status === 400 || /invalid/i.test(error.message)) throw new Error("Wrong password.");
+  if (error.code === "invalid_credentials") throw new Error("Wrong password.");
+  if (error.code === "email_not_confirmed") throw new Error("This account isn't confirmed yet: confirm it in Supabase (Authentication → Users).");
   if (error.status === 429) throw new Error("Too many attempts. Wait a few minutes and try again.");
   throw error;
 }

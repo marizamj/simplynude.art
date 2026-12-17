@@ -141,10 +141,11 @@ async function start() {
 // ── Data ────────────────────────────────────────────────────────────
 async function refresh() {
   const { data, error } = await team.from("artworks")
-    .select("id, title, artist, price, visible, sold_at, paid_via, sold_by, sale_note")
+    .select("id, title, artist, price, visible, sold_at, sales(paid_via, sold_by, sale_note)")
     .eq("sale_type", "fixed").order("id");
   if (error) return fail(error);
-  items = data;
+  // Sale details live in the desk-only `sales` table (one row per sold item).
+  items = data.map(({ sales, ...a }) => ({ ...a, ...((Array.isArray(sales) ? sales[0] : sales) || {}) }));
   render();
 }
 

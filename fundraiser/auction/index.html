@@ -65,7 +65,12 @@ async function refresh(changedId) {
   try {
     const rows = await loadStatus();
     document.getElementById("status").textContent = "";
-    if (!rows.length) { grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." })); return; }
+    if (!rows.length) {
+      grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." }));
+      document.getElementById("auctionSec").hidden = false;
+      document.getElementById("fixedSec").hidden = true;
+      return;
+    }
     closesAt = rows[0].closes_at; opensAt = rows[0].opens_at;
     const auction = rows.filter((a) => a.sale_type !== "fixed"), fixed = rows.filter((a) => a.sale_type === "fixed");
     const build = (a) => {
