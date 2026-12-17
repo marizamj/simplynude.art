@@ -53,3 +53,10 @@ body.screen .pill { background:#2E2A40; color:#F2F0F5; }
 body.screen .pill.urgent { background:#9A3B1E; color:#fff; }
 body.screen .flash { animation: flashdark 2.5s ease-out; }
 @keyframes flashdark { 0% { background:#3B6E6B; } 100% { background:#1E1B2E; } }
+/* Fixed-price items */
+h2.sec { font-size:26px; margin:8px 0 12px; }
+#fixedSec { margin-top:40px; }
+#fixedSec > p { margin:-4px 0 16px; }
+.badge { align-self:flex-start; padding:2px 10px; border-radius:999px; background:var(--ink); color:#fff; font-size:13px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.card.sold img, .card.sold .ph { opacity:.55; }
+.box.sold .big { text-decoration: line-through; color: var(--mute); }

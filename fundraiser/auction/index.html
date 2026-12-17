@@ -15,7 +15,15 @@
   </header>
   <p id="intro" class="muted">Every euro goes to Nadia's treatment. Tap a work to see it and place a bid.</p>
   <p id="status" class="notice bad" role="status"></p>
-  <div id="grid" class="grid" aria-live="polite"></div>
+  <section id="auctionSec">
+    <h2 class="sec" id="auctionHead" hidden>Silent auction</h2>
+    <div id="grid" class="grid" aria-live="polite"></div>
+  </section>
+  <section id="fixedSec" hidden>
+    <h2 class="sec">Buy at the party</h2>
+    <p class="muted">Fixed price. Find the piece at the party and pay at the desk. First come, first served.</p>
+    <div id="fixedGrid" class="grid"></div>
+  </section>
 </div>
 <script type="module">
 import { loadStatus, watchBids, eur, el, safeImg, countdown } from "./app.js";
@@ -31,6 +39,17 @@ let closesAt = null, opensAt = null;
 
 function card(a) {
   const img = safeImg(a.image_url);
+  if (a.sale_type === "fixed") {
+    return el("a", { class: `card${a.sold_at ? " sold" : ""}`, href: `art.html?id=${a.id}` },
+      img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
+      el("div", { class: "body" },
+        el("span", { class: "lot", text: `Lot ${a.id}` }),
+        el("strong", { text: a.title }),
+        el("span", { class: "muted", text: a.artist }),
+        el("span", { class: "price", text: eur(a.price) }),
+        a.sold_at ? el("span", { class: "badge", text: "Sold" }) : el("span", { class: "muted small", text: "At the party" }),
+      ));
+  }
   return el("a", { class: "card", href: `art.html?id=${a.id}` },
     img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
     el("div", { class: "body" },
@@ -48,13 +67,18 @@ async function refresh(changedId) {
     document.getElementById("status").textContent = "";
     if (!rows.length) { grid.replaceChildren(el("p", { class: "muted", text: "The catalogue will appear here soon." })); return; }
     closesAt = rows[0].closes_at; opensAt = rows[0].opens_at;
-    const next = rows.map((a) => {
+    const auction = rows.filter((a) => a.sale_type !== "fixed"), fixed = rows.filter((a) => a.sale_type === "fixed");
+    const build = (a) => {
       const c = card(a);
       if (changedId === a.id) c.classList.add("flash");
       cards.set(a.id, c);
       return c;
-    });
-    grid.replaceChildren(...next);
+    };
+    grid.replaceChildren(...auction.map(build));
+    document.getElementById("fixedGrid").replaceChildren(...fixed.map(build));
+    document.getElementById("fixedSec").hidden = !fixed.length;
+    document.getElementById("auctionSec").hidden = !auction.length;
+    document.getElementById("auctionHead").hidden = !fixed.length; // headings only when both kinds exist
   } catch (e) {
     document.getElementById("status").textContent = "Couldn't load the auction. Retrying…";
   }

@@ -35,7 +35,7 @@ Deno.serve({ port: PORT, onListen: () => console.log("e2e server ready") }, asyn
   if (p === "/rest/v1/artwork_status") {
     const id = url.searchParams.get("id")?.replace("eq.", "");
     const rows = id ? await sql`select * from artwork_status where id = ${Number(id)}` : await sql`select * from artwork_status order by id`;
-    return Response.json(rows.map((r) => ({ ...r, min_bid: +r.min_bid, step: +r.step, next_min: +r.next_min, top_amount: r.top_amount && +r.top_amount, bid_count: +r.bid_count })));
+    return Response.json(rows.map((r) => ({ ...r, step: +r.step, next_min: r.next_min && +r.next_min, top_amount: r.top_amount && +r.top_amount, price: r.price && +r.price, min_bid: r.min_bid && +r.min_bid, bid_count: +r.bid_count })));
   }
   if (p === "/rest/v1/bids") {
     const id = Number(url.searchParams.get("artwork_id")?.replace("eq.", ""));

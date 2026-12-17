@@ -34,6 +34,10 @@
   .warn { background:#FCE5CD; color:var(--warn); padding:10px 14px; border-radius:6px; font-size:14px; font-weight:500; }
   .warn:empty { display:none; }
   #editor { scroll-margin-top:16px; }
+  #ed.is-fixed .auction-only, #ed:not(.is-fixed) .fixed-only { display:none; }
+  .item .grow .tag { display:inline-block; white-space:nowrap; }
+  .tag { font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; background:var(--line); margin-left:6px; vertical-align:middle; }
+  .tag.sold { background:var(--ink); color:#fff; }
 </style>
 </head>
 <body>
@@ -87,8 +91,17 @@
           <label>Photo URL <span class="muted small">A public https link, e.g. from the Supabase Storage bucket "art".</span>
             <input id="f-image_url" type="text" inputmode="url" placeholder="https://…"></label>
           <div class="two">
-            <label>Starting bid (€) <input id="f-min_bid" type="number" min="1" step="1" required></label>
-            <label>Bid step (€) <input id="f-step" type="number" min="1" step="1" required></label>
+            <label>Sold as
+              <select id="f-sale_type">
+                <option value="auction">Silent auction (online bids)</option>
+                <option value="fixed">Fixed price (at the party)</option>
+              </select>
+            </label>
+            <label class="fixed-only">Price (€) <input id="f-price" type="number" min="1" step="0.5"></label>
+          </div>
+          <div class="two auction-only">
+            <label>Starting bid (€) <input id="f-min_bid" type="number" min="1" step="1"></label>
+            <label>Bid step (€) <input id="f-step" type="number" min="1" step="1"></label>
           </div>
           <p id="edErr" class="err" role="alert"></p>
           <div class="row">
@@ -196,8 +209,14 @@ function renderLots() {
     el("input", { type: "checkbox", class: "pick", "data-id": a.id, "aria-label": `Select lot ${a.id} for labels` }),
     el("span", { class: "lotno", text: a.id }),
     el("div", { class: "grow" },
-      el("strong", { text: a.title }),
-      el("span", { class: "muted small", text: `${a.artist} · from ${eur(a.min_bid)}` })),
+      el("strong", {}, a.title,
+        a.sale_type === "fixed" ? el("span", { class: `tag${a.sold_at ? " sold" : ""}`, text: a.sold_at ? "Sold" : "Fixed" }) : null),
+      el("span", { class: "muted small", text: a.sale_type === "fixed" ? `${a.artist} · ${eur(a.price)}` : `${a.artist} · from ${eur(a.min_bid)}` })),
+    a.sale_type === "fixed"
+      ? el("label", { class: "toggle" },
+          el("input", { type: "checkbox", checked: !!a.sold_at, onchange: (ev) => setSold(a, ev.target) }),
+          "Sold")
+      : null,
     el("label", { class: "toggle" },
       el("input", { type: "checkbox", checked: a.visible, onchange: (ev) => setVisible(a, ev.target) }),
       "Shown"),
@@ -217,6 +236,17 @@ async function setVisible(a, box) {
   say(`Lot ${a.id} is now ${a.visible ? "shown" : "hidden"}.`);
 }
 
+async function setSold(a, box) {
+  box.disabled = true;
+  const sold_at = box.checked ? new Date().toISOString() : null;
+  const { error } = await team.from("artworks").update({ sold_at }).eq("id", a.id);
+  box.disabled = false;
+  if (error) { box.checked = !box.checked; return fail(error); }
+  a.sold_at = sold_at;
+  say(box.checked ? `Lot ${a.id} marked sold.` : `Lot ${a.id} is available again.`);
+  renderLots();
+}
+
 $("selAll").addEventListener("change", (ev) => document.querySelectorAll(".pick").forEach((c) => { c.checked = ev.target.checked; }));
 $("print").addEventListener("click", () => {
   const ids = [...document.querySelectorAll(".pick:checked")].map((c) => c.dataset.id);
@@ -225,7 +255,9 @@ $("print").addEventListener("click", () => {
 });
 
 // ── Editor ──────────────────────────────────────────────────────────
-const fields = ["id", "title", "artist", "medium", "size", "description", "image_url", "min_bid", "step"];
+const fields = ["id", "title", "artist", "medium", "size", "description", "image_url", "min_bid", "step", "price", "sale_type"];
+const syncSaleType = () => $("ed").classList.toggle("is-fixed", $("f-sale_type").value === "fixed");
+$("f-sale_type").addEventListener("change", syncSaleType);
 
 function openEditor(lot, sub = null) {
   editing = lot ? lot.id : null;
@@ -236,15 +268,19 @@ function openEditor(lot, sub = null) {
     title: sub?.title ?? "", artist: sub?.artist_name ?? "",
     medium: sub ? [sub.medium, sub.year].filter(Boolean).join(", ") : "",
     size: sub?.size ?? "", description: sub?.description ?? "",
-    min_bid: sub?.price ?? "",
+    sale_type: sub?.sale_type === "fixed" ? "fixed" : "auction",
+    min_bid: sub && sub.sale_type !== "fixed" ? sub.price ?? "" : "",
+    price: sub?.sale_type === "fixed" ? sub.price ?? "" : "",
   };
   for (const f of fields) $(`f-${f}`).value = v[f] ?? "";
+  if (!$("f-step").value) $("f-step").value = 10;
+  syncSaleType();
   $("f-visible").checked = !!v.visible;
   $("f-id").disabled = !!lot;
   $("edTitle").textContent = lot ? `Edit lot ${lot.id}` : sub ? `New lot from ${sub.artist_name}'s submission` : "New lot";
   const warns = [];
   if (sub && !sub.in_catalogue) warns.push("The artist asked to be left out of the online catalogue — check with them how to handle bidding.");
-  if (sub?.sale_type === "fixed") warns.push("The artist chose fixed price, not auction.");
+  if (sub?.sale_type === "either") warns.push("The artist is fine with auction or fixed price: pick one under \"Sold as\". Their suggested price is filled in as the starting bid.");
   $("edWarn").textContent = warns.join(" ");
   show("editor");
   $("editor").scrollIntoView({ behavior: "smooth" });
@@ -258,24 +294,28 @@ $("ed").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const v = Object.fromEntries(fields.map((f) => [f, $(`f-${f}`).value.trim()]));
   const errs = [];
-  const id = Number(v.id), minBid = Number(v.min_bid), step = Number(v.step);
+  const id = Number(v.id), minBid = Number(v.min_bid), step = Number(v.step), price = Number(v.price);
+  const fixed = v.sale_type === "fixed";
   if (!Number.isInteger(id) || id < 1) errs.push("Lot number must be a whole number above 0.");
   if (!v.title) errs.push("Title is required.");
   if (!v.artist) errs.push("Artist is required.");
-  if (!(minBid > 0)) errs.push("Starting bid must be above 0.");
-  if (!(step > 0)) errs.push("Bid step must be above 0.");
+  if (fixed && !(price > 0)) errs.push("Price must be above 0.");
+  if (!fixed && !(minBid > 0)) errs.push("Starting bid must be above 0.");
+  if (!fixed && !(step > 0)) errs.push("Bid step must be above 0.");
   if (v.image_url && !v.image_url.startsWith("https://")) errs.push("Photo URL must start with https://");
   if (errs.length) return ($("edErr").textContent = errs.join(" "));
 
   const row = {
     title: v.title, artist: v.artist, medium: v.medium || null, size: v.size || null,
     description: v.description || null, image_url: v.image_url || null,
-    min_bid: minBid, step, visible: $("f-visible").checked,
+    visible: $("f-visible").checked, sale_type: v.sale_type,
+    ...(fixed ? { price: Math.round(price * 100) / 100, min_bid: null } : { min_bid: minBid, step, price: null, sold_at: null }),
   };
   $("save").disabled = true;
   try {
     if (editing == null) {
-      const { error } = await team.from("artworks").insert({ id, ...row });
+      const { sold_at, ...newRow } = row; // new lots are never sold yet
+      const { error } = await team.from("artworks").insert({ id, ...newRow });
       if (error) throw error.code === "23505" ? new Error(`Lot ${id} already exists. Pick another number.`) : error;
       if (fromSubmission) {
         const { error: e2 } = await team.from("submissions")

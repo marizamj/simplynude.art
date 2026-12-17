@@ -28,7 +28,7 @@ export async function sendLink(email) {
 /** Every lot, hidden ones included (team only; others get just the visible ones). */
 export async function loadLots(ids = null) {
   let q = team.from("artworks")
-    .select("id, title, artist, description, medium, size, image_url, min_bid, step, visible")
+    .select("id, title, artist, description, medium, size, image_url, min_bid, step, visible, sale_type, price, sold_at")
     .order("id");
   if (ids?.length) q = q.in("id", ids);
   const { data, error } = await q;

@@ -33,6 +33,8 @@
   .label .artist { font-size: 11pt; margin-top: 2mm; overflow-wrap: anywhere; }
   .label .meta { font-size: 8.5pt; color: #5A5570; margin-top: 1mm; overflow-wrap: anywhere; }
   .label .cta { margin-top: auto; font-size: 10pt; font-weight: 600; }
+  .label .cta.fixed { display: flex; flex-direction: column; gap: 0.5mm; }
+  .label .cta .price { font-family: Fraunces, Georgia, serif; font-size: 20pt; line-height: 1; }
   .label .qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5mm; }
   .label .qr svg { width: 36mm; height: 36mm; display: block; }
   .label .url { font-size: 7.5pt; color: #3D3852; text-align: center; overflow-wrap: anywhere; }
@@ -57,7 +59,7 @@
 <div id="sheets" class="sheets"></div>
 
 <script type="module">
-import { el } from "./app.js";
+import { el, eur } from "./app.js";
 import { loadLots, lotUrl } from "./team.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -93,7 +95,9 @@ function label(a) {
       el("span", { class: "title", text: a.title }),
       el("span", { class: "artist", text: a.artist }),
       meta ? el("span", { class: "meta", text: meta }) : null,
-      el("span", { class: "cta", text: "Scan to bid" })),
+      a.sale_type === "fixed"
+        ? el("span", { class: "cta fixed" }, el("span", { class: "price", text: eur(a.price) }), el("span", { text: "Pay at the desk" }))
+        : el("span", { class: "cta", text: "Scan to bid" })),
     el("div", { class: "qr" }, qrSvg(url), el("span", { class: "url", text: url.replace(/^https:\/\//, "") })),
   );
 }

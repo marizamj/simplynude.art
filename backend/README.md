@@ -63,11 +63,13 @@ Every lot lives in `artworks`, whether it came through the open call or not; the
 
 **Set up once:**
 1. Run `supabase/migrations/20261217000000_team_catalogue.sql` in the SQL editor.
-2. Add the team: `insert into team_members (email) values ('you@example.com'), ('nadia@example.com');` (lowercase). Remove someone with `delete from team_members where email = '…';`
+2. Add the team: `insert into team_members (email) values ('you@example.com'), ('nadia@example.com');` (lowercase). Run `20261217010000_fixed_price.sql` too. Remove someone with `delete from team_members where email = '…';`
 3. **Authentication → URL Configuration:** set **Site URL** to the site, and add both `https://marizamj.github.io/simplynude.art/fundraiser/auction/admin.html` and `https://simplynude.art/fundraiser/auction/admin.html` under **Redirect URLs**. Otherwise the sign-in link opens the wrong page.
 4. **Authentication → Emails → SMTP Settings:** Supabase's built-in sender only sends a few emails an hour. Turn on custom SMTP with Resend (host `smtp.resend.com`, port 465, user `resend`, password = your Resend API key, sender on a domain verified in Resend).
 
 **How access works:** anyone can request a sign-in link, but only emails in `team_members` get anything beyond what the public sees (`is_team()` in row-level security). The team can read every lot (hidden too), add lots, edit them and show/hide them. Lots can't be deleted or renumbered from the page, because bids hang off the lot number: hide a lot instead. From submissions the team sees the work details but not the artist's email or IP hash, and can only set `status` and `lot_id`.
+
+**Fixed-price items** live in the same table with `sale_type = 'fixed'` and a `price` (run `20261217010000_fixed_price.sql` after the team migration). They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for at the desk, tick **Sold** on the team page; the catalogue shows a Sold badge. A lot that already has bids can't be switched between auction and fixed price.
 
 **Using it:** "Make a lot" on an open-call submission fills in the form; saving creates the lot and marks the submission accepted with its `lot_id`. "Add a lot" is for everything else. New lots start hidden; tick **Shown** when the photo and details are ready, which also makes them biddable.
 
