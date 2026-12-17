@@ -18,3 +18,24 @@ done
 wait
 bad=$(q "select count(*) from (select amount - lag(amount) over (order by id) d from bids where artwork_id=1) x where d < 10")
 echo "accepted bids violating step: $bad"; [ "$bad" = 0 ] && echo "ORDERING TEST PASSED"
+# Sales desk: 20 phones sell the same 3-piece item at once: exactly 3 sales, never more.
+desk="set role authenticated; set request.jwt.claims = '{\\\"email\\\":\\\"desk@example.com\\\"}';"
+q "insert into team_members (email, role) values ('desk@example.com', 'desk') on conflict do nothing; delete from sales where artwork_id = 70; delete from artworks where id = 70; insert into artworks (id, title, artist, sale_type, price, quantity) values (70, 'Prints', 'X', 'fixed', 10, 3);"
+out=$(mktemp); chmod 666 "$out"
+for i in $(seq 1 20); do
+  su postgres -c "psql -qtA -d auction_test -c \"$desk select record_sale(70, 'cash', 'P$i')->>'ok'\" >> $out" &
+done
+wait
+sold=$(grep -c true "$out" || true); state=$(q "select sold_count || '/' || (select count(*) from sales where artwork_id = 70) || '/' || (sold_at is not null) from artworks where id = 70")
+echo "desk sales accepted=$sold state=$state"
+[ "$sold" = 3 ] && [ "$state" = "3/3/true" ] && echo "DESK SALES TEST PASSED" || { echo "DESK SALES TEST FAILED"; exit 1; }
+# 10 taps on Undo for the same sale at once: it's undone exactly once.
+sale=$(q "select max(id) from sales where artwork_id = 70")
+out=$(mktemp); chmod 666 "$out"
+for i in $(seq 1 10); do
+  su postgres -c "psql -qtA -d auction_test -c \"$desk select undo_sale($sale)->>'ok'\" >> $out" &
+done
+wait
+undone=$(grep -c true "$out" || true); state=$(q "select sold_count || '/' || (select count(*) from sales where artwork_id = 70) || '/' || (sold_at is not null) from artworks where id = 70")
+echo "undos accepted=$undone state=$state"
+[ "$undone" = 1 ] && [ "$state" = "2/2/false" ] && echo "DESK UNDO TEST PASSED" || { echo "DESK UNDO TEST FAILED"; exit 1; }

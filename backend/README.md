@@ -68,7 +68,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
 
 **Set up once:**
-1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete, fixed quantity) in the SQL editor, then:
+1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete, fixed quantity, undo sale once) in the SQL editor, then:
    ```sql
    insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
    ```
@@ -131,7 +131,7 @@ sudo raspi-config nonint do_blanking 1
 
 ```bash
 npm install                 # test deps (postgres client, supabase-js types)
-./tests/run_all.sh          # DB rules (incl. team, fixed-price and sales desk access), 30-way concurrency, validation, notifications, integration
+./tests/run_all.sh          # DB rules (incl. team, fixed-price and sales desk access), concurrency (bids, desk sales, undo), validation, notifications, integration
 ./tests/run_e2e.sh          # real browser against the real handler + Postgres (needs Playwright + Chrome)
 ```
 

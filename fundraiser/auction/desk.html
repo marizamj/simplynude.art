@@ -248,7 +248,10 @@ $("saleForm").addEventListener("submit", async (ev) => {
 async function undo(x) {
   if (!confirm(`Undo this sale of lot ${x.lot.id} (${x.lot.title}, ${eur(x.amount)}, ${x.sold_by})?`)) return;
   const { data, error } = await team.rpc("undo_sale", { p_sale: x.id });
-  if (error || !data?.ok) return fail(error || ERRORS[data.error] || "Couldn't undo.");
+  if (error || !data?.ok) {
+    await refresh();
+    return fail(error || (data.error === "not_found" ? "That sale was already undone." : ERRORS[data.error]) || "Couldn't undo.");
+  }
   say(`Sale of lot ${x.lot.id} undone.`);
   await refresh();
 }

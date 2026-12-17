@@ -328,6 +328,7 @@ async function deleteSubmission(s) {
   if (!confirm(`Delete the submission "${s.title}" by ${s.artist_name}? This can't be undone.`)) return;
   const { data, error } = await team.rpc("delete_submission", { p_id: s.id });
   if (error || !data?.ok) return fail(error || (data.error === "not_found" ? "Already deleted." : "Couldn't delete."));
+  if (fromSubmission?.id === s.id) show("editor", false); // don't link a new lot to a deleted submission
   say(`Submission "${s.title}" deleted.`);
   await refresh();
 }
