@@ -79,6 +79,7 @@ await a.waitForFunction(() => document.querySelector("#cur").textContent.include
 ok((await a.textContent("#cur")).includes("100"), "current bid updates to €100");
 ok(/left/.test(await a.textContent("#clock")), "countdown visible");
 ok((await a.textContent("#hist")).includes("Ann"), "history shows display name");
+ok(/\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}/.test(await a.textContent("#hist")), "bid history shows date and time");
 await a.screenshot({ path: new URL("artwork-after-bid.png", shots).pathname, fullPage: true });
 
 // ── Second bidder in another browser, too low then valid

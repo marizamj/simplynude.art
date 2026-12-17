@@ -86,6 +86,8 @@
 import { loadStatus, loadHistory, watchBids, eur, el, safeImg, countdown, placeBid, quickChecks, rememberMe } from "./app.js";
 
 const id = Number(new URLSearchParams(location.search).get("id"));
+// Bidding runs for weeks, so show the date with the time: "17 Dec, 21:43" (Amsterdam time).
+const bidTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
 const $ = (s) => document.getElementById(s);
 let art = null;
 
@@ -137,7 +139,7 @@ async function refresh(flash) {
   $("hist").replaceChildren(...(hist.length ? hist.map((b) =>
     el("li", {}, el("span", { text: b.display_name }), el("span", {},
       el("strong", { text: eur(b.amount) }), " ",
-      el("span", { class: "muted small", text: new Date(b.created_at).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) })))
+      el("span", { class: "muted small", text: bidTime.format(new Date(b.created_at)) })))
   ) : [el("li", { class: "muted", text: "No bids yet. Be the first!" })]));
 }
 
