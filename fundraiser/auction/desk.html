@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sales desk</title>
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/supabase.js"></script>
+<style>
+  .wrap { max-width: 720px; }
+  .totals { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; margin-bottom:16px; }
+  .totals .big { font-size:32px; }
+  .search { width:100%; font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:6px; background:#fff; min-height:48px; margin-bottom:12px; }
+  .list { display:flex; flex-direction:column; gap:8px; }
+  .item { display:flex; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .item .grow { flex:1; min-width:0; }
+  .item .grow strong, .item .grow span { display:block; overflow-wrap:anywhere; }
+  .lotno { font-weight:600; min-width:2.2em; color:var(--mute); font-size:18px; }
+  .item .amt { font-weight:600; font-size:18px; white-space:nowrap; }
+  .item.sold { background:transparent; }
+  .item.sold .grow strong, .item.sold .amt { color:var(--mute); }
+  .item button { min-height:44px; padding:0 18px; }
+  .soldinfo { font-size:13px; color:var(--ink2); }
+  h2.sub { font-size:20px; margin:28px 0 10px; }
+  dialog { border:0; border-radius:12px; padding:20px; width:min(440px, calc(100vw - 24px)); box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(20,18,31,.5); }
+  .pay { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .pay label { flex-direction:row; justify-content:center; align-items:center; min-height:52px; border:1.5px solid var(--line); border-radius:8px; font-weight:600; cursor:pointer; }
+  .pay input { position:absolute; opacity:0; pointer-events:none; }
+  .pay label:has(input:checked) { border-color:var(--accent); background:#DCEFEA; color:#163F3E; }
+  .pay label:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+  #saleNote { font:inherit; padding:12px 14px; border:1.5px solid var(--line); border-radius:6px; }
+  .hiddentag { font-size:11px; font-weight:600; color:var(--warn); text-transform:uppercase; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Sales desk</h1>
+    <button id="signout" class="ghost" hidden>Sign out</button>
+  </header>
+  <p id="msg" class="notice" role="status"></p>
+  <p id="err" class="notice bad" role="alert"></p>
+
+  <section id="signin" hidden>
+    <div class="box">
+      <p class="muted" style="margin-top:0">Enter the desk password. You stay signed in on this phone.</p>
+      <form id="signinForm" novalidate>
+        <input type="text" name="username" autocomplete="username" value="desk" hidden>
+        <label>Password <input id="signinPassword" type="password" autocomplete="current-password" required></label>
+        <button id="signinBtn">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="noAccess" hidden><p class="notice bad">This account can't use the sales desk. Sign out and sign in with the desk password.</p></section>
+
+  <div id="app" hidden>
+    <div class="totals" aria-live="polite">
+      <span class="big" id="total">€ 0</span>
+      <span class="muted" id="byMethod"></span>
+    </div>
+    <input id="q" class="search" type="search" placeholder="Lot number or title" autocomplete="off" aria-label="Find an item">
+    <div id="avail" class="list"></div>
+    <h2 class="sub" id="soldHead">Sold</h2>
+    <div id="sold" class="list"></div>
+  </div>
+</div>
+
+<dialog id="sheet">
+  <form id="saleForm" method="dialog" novalidate>
+    <span class="lot" id="sLot"></span>
+    <h2 id="sTitle" style="font-size:24px"></h2>
+    <div class="big" id="sPrice"></div>
+    <fieldset style="border:0; padding:0; margin:0; display:flex; flex-direction:column; gap:8px">
+      <legend style="font-weight:500; margin-bottom:8px">Paid with</legend>
+      <div class="pay">
+        <label><input type="radio" name="pay" value="cash"> Cash</label>
+        <label><input type="radio" name="pay" value="tikkie"> Tikkie</label>
+        <label><input type="radio" name="pay" value="card"> Card</label>
+        <label><input type="radio" name="pay" value="other"> Other</label>
+      </div>
+    </fieldset>
+    <label id="noteWrap" hidden>What was it? <input id="saleNote" type="text" maxlength="200" placeholder="e.g. bank transfer, PayPal"></label>
+    <label>Handled by <input id="soldBy" type="text" maxlength="60" autocomplete="given-name" placeholder="Your name"></label>
+    <p id="sErr" class="err" role="alert"></p>
+    <div class="row">
+      <button id="confirm" value="confirm">Mark sold</button>
+      <button type="button" id="sCancel" class="ghost">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { el, eur } from "./app.js";
+import { team, teamState, signIn, TEAM_EMAIL, DESK_EMAIL } from "./team.js";
+
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $("msg").textContent = t; $("err").textContent = ""; };
+const fail = (e) => { $("err").textContent = typeof e === "string" ? e : (e?.message || "Something went wrong."); };
+const METHOD = { cash: "Cash", tikkie: "Tikkie", card: "Card", other: "Other" };
+const ERRORS = {
+  forbidden: "This account can't record sales.", bad_payment: "Pick how it was paid.",
+  bad_name: "Enter your name.", bad_note: "The note is too long.", not_found: "This item isn't for sale at the desk.",
+};
+const timeFmt = new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
+const NAME_KEY = "desk-name";
+const store = { get: () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch { return ""; } },
+                set: (v) => { try { localStorage.setItem(NAME_KEY, v); } catch { /* private mode */ } } };
+
+let items = [];
+let current = null;
+
+// ── Sign-in: the desk password, or the full team password ───────────
+$("signinForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const pw = $("signinPassword").value;
+  if (!pw) return fail("Enter the desk password.");
+  $("signinBtn").disabled = true;
+  try {
+    try { await signIn(pw, DESK_EMAIL); }
+    catch (e) { if (e.message !== "Wrong password.") throw e; await signIn(pw, TEAM_EMAIL); }
+    $("signinPassword").value = ""; $("err").textContent = "";
+    await start();
+  } catch (e) { fail(e); $("signinPassword").select(); }
+  finally { $("signinBtn").disabled = false; }
+});
+$("signout").addEventListener("click", async () => { await team.auth.signOut(); location.reload(); });
+
+async function start() {
+  let s;
+  try { s = await teamState("is_desk"); } catch (e) { return fail(e); }
+  $("signin").hidden = s.state !== "signed-out";
+  $("noAccess").hidden = s.state !== "not-team";
+  $("app").hidden = s.state !== "team";
+  $("signout").hidden = s.state === "signed-out";
+  if (s.state === "team") { await refresh(); setInterval(() => { if (!$("sheet").open) refresh(); }, 10000); }
+}
+
+// ── Data ────────────────────────────────────────────────────────────
+async function refresh() {
+  const { data, error } = await team.from("artworks")
+    .select("id, title, artist, price, visible, sold_at, paid_via, sold_by, sale_note")
+    .eq("sale_type", "fixed").order("id");
+  if (error) return fail(error);
+  items = data;
+  render();
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const match = (a) => !q || String(a.id) === q.replace(/^#/, "") || a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q);
+  const avail = items.filter((a) => !a.sold_at && match(a));
+  const sold = items.filter((a) => a.sold_at && match(a)).sort((a, b) => b.sold_at.localeCompare(a.sold_at));
+
+  $("avail").replaceChildren(...avail.map((a) => el("div", { class: "item" },
+    el("span", { class: "lotno", text: a.id }),
+    el("div", { class: "grow" },
+      el("strong", { text: a.title }),
+      el("span", { class: "muted small", text: a.artist }),
+      a.visible ? null : el("span", { class: "hiddentag", text: "Hidden online" })),
+    el("span", { class: "amt", text: eur(a.price) }),
+    el("button", { onclick: () => openSheet(a), text: "Sold" }),
+  )));
+  if (!avail.length) $("avail").append(el("p", { class: "muted", text: q ? "No unsold item matches." : "Everything is sold!" }));
+
+  $("soldHead").hidden = !sold.length;
+  $("sold").replaceChildren(...sold.map((a) => el("div", { class: "item sold" },
+    el("span", { class: "lotno", text: a.id }),
+    el("div", { class: "grow" },
+      el("strong", { text: a.title }),
+      el("span", { class: "soldinfo", text: [METHOD[a.paid_via] + (a.sale_note ? ` (${a.sale_note})` : ""), a.sold_by, timeFmt.format(new Date(a.sold_at))].join(" · ") })),
+    el("span", { class: "amt", text: eur(a.price) }),
+    el("button", { class: "ghost", onclick: () => undo(a), text: "Undo" }),
+  )));
+
+  // Totals over everything sold, not just the search results.
+  const all = items.filter((a) => a.sold_at);
+  const sum = (list) => list.reduce((t, a) => t + Number(a.price), 0);
+  $("total").textContent = eur(sum(all));
+  $("byMethod").textContent = all.length
+    ? `${all.length} sold · ` + Object.keys(METHOD).map((m) => [m, all.filter((a) => a.paid_via === m)])
+        .filter(([, l]) => l.length).map(([m, l]) => `${METHOD[m]} ${eur(sum(l))}`).join(" · ")
+    : "Nothing sold yet";
+}
+$("q").addEventListener("input", render);
+
+// ── Sale sheet ──────────────────────────────────────────────────────
+const sheet = $("sheet");
+function openSheet(a) {
+  current = a;
+  $("sLot").textContent = `Lot ${a.id} · ${a.artist}`;
+  $("sTitle").textContent = a.title;
+  $("sPrice").textContent = eur(a.price);
+  document.querySelectorAll("input[name=pay]").forEach((r) => { r.checked = false; });
+  $("saleNote").value = ""; $("noteWrap").hidden = true;
+  $("soldBy").value = store.get();
+  $("sErr").textContent = "";
+  sheet.showModal();
+}
+document.querySelectorAll("input[name=pay]").forEach((r) => r.addEventListener("change", () => {
+  $("noteWrap").hidden = r.value !== "other" || !r.checked;
+  if (!$("noteWrap").hidden) $("saleNote").focus();
+}));
+$("sCancel").addEventListener("click", () => sheet.close());
+
+$("saleForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const pay = document.querySelector("input[name=pay]:checked")?.value;
+  const by = $("soldBy").value.trim();
+  if (!pay) return ($("sErr").textContent = "Pick how it was paid.");
+  if (!by) return ($("sErr").textContent = "Enter your name.");
+  $("confirm").disabled = true;
+  try {
+    const { data, error } = await team.rpc("record_sale", {
+      p_lot: current.id, p_paid_via: pay, p_sold_by: by, p_note: pay === "other" ? $("saleNote").value.trim() : null,
+    });
+    if (error) throw error;
+    if (!data.ok) {
+      if (data.error === "already_sold") {
+        sheet.close();
+        fail(`Lot ${current.id} was already sold by ${data.sold_by} (${METHOD[data.paid_via]}, ${timeFmt.format(new Date(data.sold_at))}).`);
+        return refresh();
+      }
+      return ($("sErr").textContent = ERRORS[data.error] || "Couldn't save. Try again.");
+    }
+    store.set(by);
+    sheet.close();
+    say(`Lot ${current.id} sold: ${eur(current.price)}, ${METHOD[pay]}.`);
+    $("q").value = "";
+    await refresh();
+  } catch (e) {
+    $("sErr").textContent = "No connection. Check the internet and try again.";
+  } finally {
+    $("confirm").disabled = false;
+  }
+});
+
+async function undo(a) {
+  if (!confirm(`Undo the sale of lot ${a.id} (${a.title}, ${eur(a.price)})?`)) return;
+  const { data, error } = await team.rpc("undo_sale", { p_lot: a.id });
+  if (error || !data?.ok) return fail(error || ERRORS[data.error] || "Couldn't undo.");
+  say(`Sale of lot ${a.id} undone.`);
+  await refresh();
+}
+
+start();
+</script>
+</body>
+</html>

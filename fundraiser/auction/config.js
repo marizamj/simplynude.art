@@ -11,6 +11,7 @@ export const AUCTION_TITLE = "Art auction for Nadia";
 // Labels point at the final domain, so print them once simplynude.art serves this site.
 export const PUBLIC_SITE_URL = "https://simplynude.art";
 
-// The shared team account used by admin.html (Supabase Auth user, created in the dashboard).
-// Only the password is secret; this email just identifies the account.
-export const TEAM_EMAIL = "team@simplynude.art";
+// Shared team accounts (Supabase Auth users, created in the dashboard). Only the passwords
+// are secret; the emails just identify the accounts.
+export const TEAM_EMAIL = "team@simplynude.art"; // admin.html: full catalogue access
+export const DESK_EMAIL = "desk@simplynude.art"; // desk.html: records sales of fixed-price items only

@@ -10,6 +10,7 @@ fundraiser/auction/       (at the repo root) static site, served at simplynude.a
   art.html?id=N           artwork page + bid form   ← QR codes point here
   screen.html             venue leaderboard (dark, 1080p)
   admin.html              team page: add / edit / hide lots, make lots from open-call submissions
+  desk.html               sales desk at the party: mark fixed-price items sold (payment method + who handled it)
   labels.html?ids=1,2     A4 label sheets (8 per page) with QR codes, opened from admin.html
   config.js               ← put your Supabase URL + anon key here
   vendor/supabase.js      supabase-js, vendored so the site needs no CDN
@@ -62,19 +63,30 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
 
 **Set up once:**
-1. Run `supabase/migrations/20261217000000_team_catalogue.sql` and `20261217010000_fixed_price.sql` in the SQL editor, then `insert into team_members (email) values ('team@simplynude.art');`
-2. **Authentication → Users → Add user → Create new user:** email `team@simplynude.art` (the `TEAM_EMAIL` in `config.js`), a long passphrase (4–5 random words), and tick **Auto Confirm User**.
-3. **Authentication → Sign In / Providers:** turn off **Allow new users to sign up**, so the shared account is the only one. Under **Email**, turn on **Prevent use of leaked passwords** if your plan offers it.
+1. Run `20261217000000_team_catalogue.sql`, `20261217010000_fixed_price.sql` and `20261217020000_sales_desk.sql` in the SQL editor, then:
+   ```sql
+   insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
+   ```
+2. **Authentication → Users → Add user → Create new user**, twice, each with its own passphrase (4–5 random words) and **Auto Confirm User** ticked:
+   - `team@simplynude.art` (`TEAM_EMAIL` in `config.js`): full access on `admin.html`
+   - `desk@simplynude.art` (`DESK_EMAIL`): only `desk.html`, for whoever is at the desk
+3. **Authentication → Sign In / Providers:** turn off **Allow new users to sign up**, so these are the only accounts. Under **Email**, turn on **Prevent use of leaked passwords** if your plan offers it.
 
-**How access works:** the whole team shares one password. Supabase checks it and rate-limits attempts; the password is never in the site's code. Only emails in `team_members` get anything beyond what the public sees (`is_team()` in row-level security). The team can read every lot (hidden too), add lots, edit them and show/hide them. Lots can't be deleted or renumbered from the page, because bids hang off the lot number: hide a lot instead. From submissions the team sees the work details but not the artist's email or IP hash, and can only set `status` and `lot_id`. Bidders' contacts stay dashboard-only.
+**How access works:** there are two shared passwords: the team password (full access) and the desk password (sales only). Supabase checks it and rate-limits attempts; the password is never in the site's code. Only emails in `team_members` get anything beyond what the public sees (`is_team()` in row-level security). The team can read every lot (hidden too), add lots, edit them and show/hide them. Lots can't be deleted or renumbered from the page, because bids hang off the lot number: hide a lot instead. From submissions the team sees the work details but not the artist's email or IP hash, and can only set `status` and `lot_id`. Bidders' contacts stay dashboard-only.
 
-**Changing the password** (someone leaves, or after the party): Authentication → Users → the team user → reset/change the password, then sign out every device, since phones that are already signed in otherwise stay signed in:
+**The desk account** can only read lots and call `record_sale` / `undo_sale`. It can't add, edit or hide lots, and it can't see submissions. The team password also works on `desk.html`.
+
+**Changing a password** (someone leaves, or after the party): Authentication → Users → that user → change the password, then sign out every device, since phones that are already signed in otherwise stay signed in:
 ```sql
-delete from auth.sessions where user_id = (select id from auth.users where email = 'team@simplynude.art');
+delete from auth.sessions where user_id = (select id from auth.users where email = 'team@simplynude.art'); -- or desk@…
 ```
 Signed-in pages stop working within an hour (when their current token expires) and ask for the new password.
 
-**Fixed-price items** live in the same table with `sale_type = 'fixed'` and a `price` (run `20261217010000_fixed_price.sql` after the team migration). They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for at the desk, tick **Sold** on the team page; the catalogue shows a Sold badge. A lot that already has bids can't be switched between auction and fixed price.
+**Fixed-price items** live in the same table with `sale_type = 'fixed'` and a `price` (run `20261217010000_fixed_price.sql` after the team migration). They're sold in person at the party: the public catalogue lists them under "Buy at the party", their page shows the price instead of a bid form, bids on them are refused, and the venue screen leaves them out. When one is paid for, the desk taps **Sold** on `desk.html`, picks how it was paid (cash, Tikkie, card, or other with a note) and enters their name, which the phone remembers. The catalogue then shows a Sold badge. Two phones can't sell the same item twice: the second one is told who sold it. A sale can be undone from the Sold list. The top of the page shows the total and a split per payment method, for counting the cash box at the end. For a full list afterwards:
+```sql
+select id, title, artist, price, paid_via, sale_note, sold_by, sold_at at time zone 'Europe/Amsterdam' as sold_at
+from artworks where sold_at is not null order by sold_at;
+``` A lot that already has bids can't be switched between auction and fixed price.
 
 **Using it:** "Make a lot" on an open-call submission fills in the form; saving creates the lot and marks the submission accepted with its `lot_id`. "Add a lot" is for everything else. New lots start hidden; tick **Shown** when the photo and details are ready, which also makes them biddable.
 

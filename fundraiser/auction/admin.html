@@ -45,6 +45,7 @@
   <header class="top">
     <h1>Catalogue</h1>
     <span class="row" style="align-items:baseline; gap:12px">
+      <a id="deskLink" href="desk.html" hidden>Sales desk</a>
       <span id="who" class="muted small"></span>
       <button id="signout" class="ghost" hidden>Sign out</button>
     </span>
@@ -66,7 +67,7 @@
   </section>
 
   <section id="notTeam" hidden>
-    <p class="notice bad">This account doesn't have team access. Sign out and sign in with the team password.</p>
+    <p class="notice bad">This account can only record sales. Use the <a href="desk.html">sales desk</a>, or sign out and sign in with the team password.</p>
   </section>
 
   <div id="app" hidden>
@@ -166,6 +167,7 @@ async function start() {
   show("notTeam", s.state === "not-team");
   show("app", s.state === "team");
   show("signout", s.state !== "signed-out");
+  show("deskLink", s.state === "team");
   $("who").textContent = s.state === "team" ? "Signed in as team" : "";
   if (s.state === "team") await refresh();
 }
@@ -214,11 +216,6 @@ function renderLots() {
       el("strong", {}, a.title,
         a.sale_type === "fixed" ? el("span", { class: `tag${a.sold_at ? " sold" : ""}`, text: a.sold_at ? "Sold" : "Fixed" }) : null),
       el("span", { class: "muted small", text: a.sale_type === "fixed" ? `${a.artist} · ${eur(a.price)}` : `${a.artist} · from ${eur(a.min_bid)}` })),
-    a.sale_type === "fixed"
-      ? el("label", { class: "toggle" },
-          el("input", { type: "checkbox", checked: !!a.sold_at, onchange: (ev) => setSold(a, ev.target) }),
-          "Sold")
-      : null,
     el("label", { class: "toggle" },
       el("input", { type: "checkbox", checked: a.visible, onchange: (ev) => setVisible(a, ev.target) }),
       "Shown"),
@@ -236,17 +233,6 @@ async function setVisible(a, box) {
   a.visible = box.checked;
   box.closest(".item").classList.toggle("hidden-lot", !a.visible);
   say(`Lot ${a.id} is now ${a.visible ? "shown" : "hidden"}.`);
-}
-
-async function setSold(a, box) {
-  box.disabled = true;
-  const sold_at = box.checked ? new Date().toISOString() : null;
-  const { error } = await team.from("artworks").update({ sold_at }).eq("id", a.id);
-  box.disabled = false;
-  if (error) { box.checked = !box.checked; return fail(error); }
-  a.sold_at = sold_at;
-  say(box.checked ? `Lot ${a.id} marked sold.` : `Lot ${a.id} is available again.`);
-  renderLots();
 }
 
 $("selAll").addEventListener("change", (ev) => document.querySelectorAll(".pick").forEach((c) => { c.checked = ev.target.checked; }));
