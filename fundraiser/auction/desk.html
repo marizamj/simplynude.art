@@ -164,7 +164,10 @@ function render() {
     el("span", { class: "amt", text: eur(a.price) }),
     el("button", { onclick: () => openSheet(a), text: "Sold" }),
   )));
-  if (!avail.length) $("avail").append(el("p", { class: "muted", text: q ? "No unsold item matches." : "Everything is sold!" }));
+  if (!avail.length) $("avail").append(el("p", { class: "muted", text:
+    q ? "No unsold item matches."
+    : !items.length ? "No fixed-price items yet. The desk only shows items set to \"Fixed price\" on the team page; auction lots are paid after the auction closes."
+    : "Everything is sold!" }));
 
   $("soldHead").hidden = !sold.length;
   $("sold").replaceChildren(...sold.map((a) => el("div", { class: "item sold" },
