@@ -41,6 +41,11 @@ await a.waitForSelector("#fixedBox:not([hidden])");
 ok((await a.textContent("#fixedPrice")).includes("25"), "fixed item shows its price");
 ok((await a.textContent("#fixedNote")).includes("3 of 5 left"), "item page shows how many are left");
 ok(!(await a.isVisible("#f")), "fixed item has no bid form");
+await a.click("#back");
+await a.waitForSelector("#fixedGrid .card");
+ok(await a.isVisible("#fixedGrid") && a.url().endsWith("#buy"), "All works from a fixed-price item goes back to the Buy at the party tab");
+await a.goto(`${BASE}/art.html?id=10`);
+await a.waitForSelector("#fixedBox:not([hidden])");
 ok((await a.textContent("#fixedBox")).includes("not tax-deductible"), "fixed item shows the non-ANBI note");
 const refused = await a.evaluate(async () => (await import("./app.js")).placeBid({
   artwork_id: 10, amount: 30, name: "Ann Smith", display_name: "Ann", email: "ann@example.nl", phone: "", consent: true, website: "" }));

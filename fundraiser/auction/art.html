@@ -10,7 +10,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a href="index.html">← All works</a>
+    <a href="index.html" id="back">← All works</a>
     <span id="clock" class="pill"></span>
   </header>
   <p id="loadErr" class="notice bad" role="status"></p>
@@ -112,6 +112,7 @@ async function refresh(flash) {
     $("desc").textContent = art.description || "";
   }
   if (art.sale_type === "fixed") {
+    $("back").href = "index.html#buy"; // back to the Buy at the party tab
     document.querySelectorAll(".auction-only").forEach((b) => { b.hidden = true; });
     $("clock").style.display = "none";
     $("fixedBox").hidden = false;
