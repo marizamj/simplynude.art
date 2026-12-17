@@ -23,6 +23,13 @@ ok((await a.locator("#grid .card").count()) === 2, "catalogue shows 2 visible lo
 ok((await a.locator("#fixedGrid .card").count()) === 2, "fixed-price items listed under Buy at the party");
 ok((await a.textContent("#fixedGrid")).includes("Sold"), "sold item has a Sold badge");
 ok((await a.textContent("#fixedGrid")).includes("3 of 5 left"), "fixed item with a quantity shows how many are left");
+ok(await a.isVisible("#tabs") && await a.isVisible("#grid") && !(await a.isVisible("#fixedGrid")), "catalogue opens on the Silent auction tab");
+await a.click("#tab-fixed");
+ok(await a.isVisible("#fixedGrid") && !(await a.isVisible("#grid")) && a.url().endsWith("#buy"), "Buy at the party tab shows the fixed-price items");
+await a.screenshot({ path: new URL("catalogue-buy.png", shots).pathname, fullPage: true });
+await a.goto(`${BASE}/index.html#buy`);
+await a.waitForSelector("#fixedGrid .card");
+ok(await a.isVisible("#fixedGrid"), "a #buy link opens that tab");
 ok((await a.textContent("#grid")).includes("Starts at"), "catalogue shows starting price");
 await a.screenshot({ path: new URL("catalogue.png", shots).pathname, fullPage: true });
 
