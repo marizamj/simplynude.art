@@ -1,11 +1,11 @@
-// Team-only client: keeps a signed-in session (email link) so admin.html and labels.html
+// Team-only client: keeps a signed-in session (shared team password) so admin.html and labels.html
 // can read hidden lots and edit the catalogue. Access is enforced by the database
 // (team_members + row-level security), not by these pages.
 const { createClient } = window.supabase;
-import { SUPABASE_URL, SUPABASE_ANON_KEY, PUBLIC_SITE_URL } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, PUBLIC_SITE_URL, TEAM_EMAIL } from "./config.js";
 
 export const team = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, detectSessionInUrl: true, storageKey: "auction-team" },
+  auth: { persistSession: true, detectSessionInUrl: false, storageKey: "auction-team" },
 });
 
 /** "signed-out" | "not-team" | "team" */
@@ -17,12 +17,13 @@ export async function teamState() {
   return { state: ok ? "team" : "not-team", email: data.session.user.email };
 }
 
-export async function sendLink(email) {
-  const { error } = await team.auth.signInWithOtp({
-    email: email.trim().toLowerCase(),
-    options: { emailRedirectTo: location.origin + location.pathname },
-  });
-  if (error) throw error;
+/** Signs in to the shared team account. Throws a friendly error on a wrong password. */
+export async function signIn(password) {
+  const { error } = await team.auth.signInWithPassword({ email: TEAM_EMAIL, password });
+  if (!error) return;
+  if (error.status === 400 || /invalid/i.test(error.message)) throw new Error("Wrong password.");
+  if (error.status === 429) throw new Error("Too many attempts. Wait a few minutes and try again.");
+  throw error;
 }
 
 /** Every lot, hidden ones included (team only; others get just the visible ones). */

@@ -10,3 +10,7 @@ export const AUCTION_TITLE = "Art auction for Nadia";
 // Address printed on artwork labels and encoded in their QR codes (labels.html).
 // Labels point at the final domain, so print them once simplynude.art serves this site.
 export const PUBLIC_SITE_URL = "https://simplynude.art";
+
+// The shared team account used by admin.html (Supabase Auth user, created in the dashboard).
+// Only the password is secret; this email just identifies the account.
+export const TEAM_EMAIL = "team@simplynude.art";

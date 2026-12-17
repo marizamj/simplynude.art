@@ -1,10 +1,9 @@
--- Team catalogue: people on the team sign in on admin.html (email link) and can add,
--- edit, hide and show lots, and turn open-call submissions into lots.
--- Who is on the team is decided here, by email, not by who manages to sign in:
--- anyone can request a sign-in link, but only emails in team_members get any access.
+-- Team catalogue: the team signs in on admin.html and can add, edit, hide and show lots,
+-- and turn open-call submissions into lots. Access is decided here, by email: only
+-- accounts whose email is in team_members get anything beyond public reads.
+-- The site uses one shared account (TEAM_EMAIL in fundraiser/auction/config.js):
 --
---   insert into team_members (email) values ('someone@example.com');
---   delete from team_members where email = 'someone@example.com';
+--   insert into team_members (email) values ('team@simplynude.art');
 
 create table public.team_members (
   email      text primary key check (email = lower(email) and email like '%@%'),

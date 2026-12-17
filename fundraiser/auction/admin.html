@@ -56,16 +56,17 @@
   <section id="signin" hidden>
     <div class="box" style="max-width:480px">
       <h2 style="font-size:24px; margin-bottom:8px">Team sign-in</h2>
-      <p class="muted">We email you a sign-in link. Only emails on the team list get access.</p>
+      <p class="muted">Enter the team password. You stay signed in on this device.</p>
       <form id="signinForm" novalidate>
-        <label>Email <input id="signinEmail" type="email" autocomplete="email" inputmode="email" required></label>
-        <button>Send sign-in link</button>
+        <input type="text" name="username" autocomplete="username" value="team" hidden>
+        <label>Password <input id="signinPassword" type="password" autocomplete="current-password" required></label>
+        <button id="signinBtn">Sign in</button>
       </form>
     </div>
   </section>
 
   <section id="notTeam" hidden>
-    <p class="notice bad">This email isn't on the team list. Ask Marie to add it, then reload this page.</p>
+    <p class="notice bad">This account doesn't have team access. Sign out and sign in with the team password.</p>
   </section>
 
   <div id="app" hidden>
@@ -135,7 +136,7 @@
 
 <script type="module">
 import { el, eur } from "./app.js";
-import { team, teamState, sendLink, loadLots } from "./team.js";
+import { team, teamState, signIn, loadLots } from "./team.js";
 
 const $ = (id) => document.getElementById(id);
 const show = (id, on = true) => { $(id).hidden = !on; };
@@ -149,10 +150,12 @@ let fromSubmission = null;
 // ── Sign-in ─────────────────────────────────────────────────────────
 $("signinForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const email = $("signinEmail").value;
-  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email.trim())) return fail("Please enter a valid email address.");
-  try { await sendLink(email); say(`Sign-in link sent to ${email.trim()}. Open it on this device.`); }
-  catch (e) { fail(e); }
+  const pw = $("signinPassword").value;
+  if (!pw) return fail("Enter the team password.");
+  $("signinBtn").disabled = true;
+  try { await signIn(pw); $("signinPassword").value = ""; $("err").textContent = ""; await start(); }
+  catch (e) { fail(e); $("signinPassword").select(); }
+  finally { $("signinBtn").disabled = false; }
 });
 $("signout").addEventListener("click", async () => { await team.auth.signOut(); location.reload(); });
 
@@ -163,10 +166,9 @@ async function start() {
   show("notTeam", s.state === "not-team");
   show("app", s.state === "team");
   show("signout", s.state !== "signed-out");
-  $("who").textContent = s.email || "";
+  $("who").textContent = s.state === "team" ? "Signed in as team" : "";
   if (s.state === "team") await refresh();
 }
-team.auth.onAuthStateChange((event) => { if (event === "SIGNED_IN") start(); });
 
 // ── Data ────────────────────────────────────────────────────────────
 async function refresh() {
