@@ -9,6 +9,8 @@ fundraiser/auction/       (at the repo root) static site, served at simplynude.a
   index.html              catalogue
   art.html?id=N           artwork page + bid form   ← QR codes point here
   screen.html             venue leaderboard (dark, 1080p)
+  admin.html              team page: add / edit / hide lots, make lots from open-call submissions
+  labels.html?ids=1,2     A4 label sheets (8 per page) with QR codes, opened from admin.html
   config.js               ← put your Supabase URL + anon key here
   vendor/supabase.js      supabase-js, vendored so the site needs no CDN
 backend/supabase/
@@ -53,7 +55,21 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
    ```
    Optional settings: `SMS_QUIET_START` and `SMS_QUIET_END` (hours, default 23 and 9; set them equal to turn quiet hours off) and `SMS_COOLDOWN_MINUTES` (default 10). If you leave out the email or SMS keys, that channel is skipped, and the logs show `skipped`.
 7. **Site:** put the URL and anon/publishable key in `fundraiser/auction/config.js` and push. GitHub Pages publishes it with the rest of the site (see the README at the repo root).
-8. **QR cards:** one per work, linking to `https://simplynude.art/fundraiser/auction/art.html?id=N`. Print the lot number large next to the QR.
+8. **Labels:** on `admin.html`, tick the lots and press **Print labels for selected**. Each label has the lot number, title, artist and a QR code for `https://simplynude.art/lot/?N`, which `/lot/` redirects to that lot's bidding page. The domain comes from `PUBLIC_SITE_URL` in `config.js`, so print them once simplynude.art serves this site. Print at 100% scale (not "fit to page") on matte card, then cut along the dashed lines, or on 8-up A4 label sheets (105 × 74 mm) with cut lines turned off.
+
+## Adding works (team page)
+
+Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
+
+**Set up once:**
+1. Run `supabase/migrations/20261217000000_team_catalogue.sql` in the SQL editor.
+2. Add the team: `insert into team_members (email) values ('you@example.com'), ('nadia@example.com');` (lowercase). Remove someone with `delete from team_members where email = '…';`
+3. **Authentication → URL Configuration:** set **Site URL** to the site, and add both `https://marizamj.github.io/simplynude.art/fundraiser/auction/admin.html` and `https://simplynude.art/fundraiser/auction/admin.html` under **Redirect URLs**. Otherwise the sign-in link opens the wrong page.
+4. **Authentication → Emails → SMTP Settings:** Supabase's built-in sender only sends a few emails an hour. Turn on custom SMTP with Resend (host `smtp.resend.com`, port 465, user `resend`, password = your Resend API key, sender on a domain verified in Resend).
+
+**How access works:** anyone can request a sign-in link, but only emails in `team_members` get anything beyond what the public sees (`is_team()` in row-level security). The team can read every lot (hidden too), add lots, edit them and show/hide them. Lots can't be deleted or renumbered from the page, because bids hang off the lot number: hide a lot instead. From submissions the team sees the work details but not the artist's email or IP hash, and can only set `status` and `lot_id`.
+
+**Using it:** "Make a lot" on an open-call submission fills in the form; saving creates the lot and marks the submission accepted with its `lot_id`. "Add a lot" is for everything else. New lots start hidden; tick **Shown** when the photo and details are ready, which also makes them biddable.
 
 **Do a dress rehearsal before the night:**
 - Bid from two phones and check that the outbid email and SMS arrive.
