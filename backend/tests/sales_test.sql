@@ -68,8 +68,9 @@ select t_assert((select sum(sold_count) from artworks) = (select sum(count) from
 begin;
 set local role authenticated;
 set local request.jwt.claims = '{"email":"marie@example.com"}';
-select t_assert(not t_fails($$insert into artworks (id, title, artist, medium, size, description, image_url, visible, sale_type, min_bid, step, price)
-  values (40, 'A', 'B', null, null, null, null, false, 'auction', 50, 10, null)$$), 'admin page: new auction lot');
+select t_assert(not t_fails($$insert into artworks (id, title, artist, medium, size, description, image_url, visible, sale_type, images, min_bid, step, price, quantity)
+  values (40, 'A', 'B', null, null, null, null, false, 'auction', '{https://x.test/2.jpg,https://x.test/3.jpg}', 50, 10, null, 1)$$), 'admin page: new auction lot with extra photos');
+select t_assert(t_fails($$insert into artworks (id, title, artist, min_bid, images) values (42, 'A', 'B', 10, array_fill('https://x.test/a.jpg'::text, array[13]))$$), 'at most 12 extra photos');
 select t_assert(not t_fails($$insert into artworks (id, title, artist, medium, size, description, image_url, visible, sale_type, price, min_bid)
   values (41, 'C', 'D', null, null, null, null, false, 'fixed', 12.5, null)$$), 'admin page: new fixed item');
 select t_assert(t_count($$update artworks set title = 'A2', artist = 'B', medium = null, size = null, description = null, image_url = null,

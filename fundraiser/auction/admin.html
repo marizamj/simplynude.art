@@ -95,6 +95,8 @@
           <label>Description <textarea id="f-description" maxlength="2000"></textarea></label>
           <label>Photo URL <span class="muted small">A public https link, e.g. from the Supabase Storage bucket "art".</span>
             <input id="f-image_url" type="text" inputmode="url" placeholder="https://…"></label>
+          <label>More photos <span class="muted small">Optional, one link per line. Shown on the lot page after the main photo.</span>
+            <textarea id="f-images" rows="3" placeholder="https://…" style="min-height:72px"></textarea></label>
           <div class="two">
             <label>Sold as
               <select id="f-sale_type">
@@ -285,6 +287,7 @@ function openEditor(lot, sub = null) {
   $("qtyNote").textContent = lot?.sold_count ? `${lot.sold_count} sold so far, so the quantity can't go below ${lot.sold_count}.` : "";
   syncSaleType();
   $("f-visible").checked = !!v.visible;
+  $("f-images").value = (v.images || []).join("\n");
   $("f-id").disabled = !!lot;
   show("delLot", !!lot);
   $("edTitle").textContent = lot ? `Edit lot ${lot.id}` : sub ? `New lot from ${sub.artist_name}'s submission` : "New lot";
@@ -362,6 +365,9 @@ $("ed").addEventListener("submit", async (ev) => {
   if (!fixed && !(minBid > 0)) errs.push("Starting bid must be above 0.");
   if (!fixed && !(step > 0)) errs.push("Bid step must be above 0.");
   if (v.image_url && !v.image_url.startsWith("https://")) errs.push("Photo URL must start with https://");
+  const images = $("f-images").value.split(/\s+/).map((u) => u.trim()).filter(Boolean);
+  if (images.some((u) => !u.startsWith("https://"))) errs.push("Every extra photo link must start with https://");
+  if (images.length > 12) errs.push("At most 12 extra photos.");
   const was = editing == null ? null : lots.find((a) => a.id === editing);
   if (was?.sold_count && !fixed) errs.push("This item has sales. Undo them on the sales desk before making it an auction lot.");
   if (was?.sold_count && fixed && qty < was.sold_count) errs.push(`${was.sold_count} are already sold, so the quantity can't be lower than that.`);
@@ -370,7 +376,7 @@ $("ed").addEventListener("submit", async (ev) => {
   const row = {
     title: v.title, artist: v.artist, medium: v.medium || null, size: v.size || null,
     description: v.description || null, image_url: v.image_url || null,
-    visible: $("f-visible").checked, sale_type: v.sale_type,
+    visible: $("f-visible").checked, sale_type: v.sale_type, images,
     // Sales (sold_at) only change through the sales desk.
     ...(fixed ? { price: Math.round(price * 100) / 100, quantity: qty, min_bid: null } : { min_bid: minBid, step, price: null, quantity: 1 }),
   };

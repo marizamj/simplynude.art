@@ -39,7 +39,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 1. **Supabase project:** create one at supabase.com (region: Frankfurt or another EU region).
 2. **Database:** paste `supabase/migrations/20261126000000_auction.sql` into the SQL editor and run it. Then edit and run `seed_example.sql`.
    - Check *Database → Publications → supabase_realtime*: `bids` should be ticked. The migration does this if the publication exists.
-3. **Images:** create a **public** Storage bucket `art` and upload one image per work (about 1600 px on the long side). Put each public URL in `artworks.image_url`.
+3. **Images:** one main photo per work in `artworks.image_url` (catalogue card, labels, link previews), plus optional extra photos in `artworks.images` shown on the lot page. Photos live in `fundraiser/auction/img/works/` (4:5, 1280 × 1600, soft off-white background) or in a public Storage bucket.
 4. **Email (Resend):** create an account, add your domain and set its DNS records (SPF/DKIM), then create an API key.
 5. **SMS (Twilio):** create an account and either buy a number or use an alphanumeric sender like `NadiaArt`. Check Twilio's Netherlands guidelines for sender rules. A trial account can only text verified numbers, so upgrade before the event. Budget roughly €0.08–0.10 per SMS.
 6. **Edge function:**
@@ -68,7 +68,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 Every lot lives in `artworks`, whether it came through the open call or not; the catalogue, bidding pages and labels only read that table. The team adds lots on `fundraiser/auction/admin.html`.
 
 **Set up once:**
-1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete, fixed quantity, undo sale once, sale count) in the SQL editor, then:
+1. Run the `20261217…` migrations in `supabase/migrations/` in order (team catalogue, fixed price, sales desk, policy tidy, sales private, team delete, fixed quantity, undo sale once, sale count, artwork images) in the SQL editor, then:
    ```sql
    insert into team_members (email, role) values ('team@simplynude.art', 'admin'), ('desk@simplynude.art', 'desk');
    ```
