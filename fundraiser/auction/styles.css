@@ -74,3 +74,4 @@ body.screen .flash { animation: flashdark 2.5s ease-out; }
 .tabs .count { display:inline-block; min-width:1.6em; padding:0 6px; margin-left:6px; border-radius:999px; background:var(--line); font-size:13px; color:var(--ink); }
 [hidden] { display: none !important; }
 .card .body { min-width:0; } .card .body > * { overflow-wrap:anywhere; } /* long artist names like LOVEkozhukhovskaya wrap instead of overflowing */
+#desc { white-space: pre-line; } #desc a { overflow-wrap: anywhere; }
