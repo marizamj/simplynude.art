@@ -108,7 +108,12 @@ async function refresh(flash) {
     $("lot").textContent = `Lot ${art.id}`;
     $("t").textContent = art.title;
     $("by").textContent = [art.artist, art.medium, art.size].filter(Boolean).join(" · ");
-    $("desc").textContent = art.description || "";
+    // Plain text with https links made clickable (no HTML from the database is ever parsed).
+    const desc = $("desc"); desc.replaceChildren();
+    for (const part of (art.description || "").split(/(https:\/\/[^\s<>"]+[^\s<>".,;:!?)])/)) {
+      if (/^https:\/\//.test(part)) desc.append(el("a", { href: part, target: "_blank", rel: "noopener noreferrer" }, part.replace(/^https:\/\/(www\.)?/, "")));
+      else if (part) desc.append(part);
+    }
   }
   if (art.sale_type === "fixed") {
     $("back").href = "index.html#buy"; // back to the Buy at the party tab
