@@ -25,6 +25,12 @@ export function el(tag, props = {}, ...children) {
 
 /** Only allow https image URLs from our own data. */
 export const safeImg = (u) => (typeof u === "string" && u.startsWith("https://") ? u : null);
+// Photos in img/works/ also come as a 640 px wide copy (name-640.jpg): used for catalogue
+// cards and thumbnails so phones don't download the full 1280 px photo for a small tile.
+export const smallImg = (u) => (/\/img\/works\/[^/]+\.jpg$/.test(u) ? u.replace(/\.jpg$/, "-640.jpg") : u);
+export const cardImgProps = (u) => /\/img\/works\/[^/]+\.jpg$/.test(u)
+  ? { src: smallImg(u), srcset: `${smallImg(u)} 640w, ${u} 1280w`, sizes: "(max-width: 560px) 50vw, 300px" }
+  : { src: u };
 
 export async function loadStatus(id) {
   let q = sb.from("artwork_status").select("*").order("id");

@@ -39,7 +39,7 @@ backend/tests/            DB, concurrency, unit, integration and browser tests
 1. **Supabase project:** create one at supabase.com (region: Frankfurt or another EU region).
 2. **Database:** paste `supabase/migrations/20261126000000_auction.sql` into the SQL editor and run it. Then edit and run `seed_example.sql`.
    - Check *Database → Publications → supabase_realtime*: `bids` should be ticked. The migration does this if the publication exists.
-3. **Images:** one main photo per work in `artworks.image_url` (catalogue card, labels, link previews), plus optional extra photos in `artworks.images` shown on the lot page. Photos live in `fundraiser/auction/img/works/` (4:5, 1280 × 1600, soft off-white background) or in a public Storage bucket.
+3. **Images:** one main photo per work in `artworks.image_url` (catalogue card, labels, link previews), plus optional extra photos in `artworks.images` shown on the lot page. Photos live in `fundraiser/auction/img/works/` (4:5, 1280 × 1600, soft off-white background), each with a `-640.jpg` copy that catalogue cards and thumbnails use; or in a public Storage bucket.
 4. **Email (Resend):** create an account, add your domain and set its DNS records (SPF/DKIM), then create an API key.
 5. **SMS (Twilio):** create an account and either buy a number or use an alphanumeric sender like `NadiaArt`. Check Twilio's Netherlands guidelines for sender rules. A trial account can only text verified numbers, so upgrade before the event. Budget roughly €0.08–0.10 per SMS.
 6. **Edge function:**
