@@ -83,7 +83,7 @@
   </main>
 </div>
 <script type="module">
-import { loadStatus, loadHistory, watchBids, eur, el, safeImg, countdown, placeBid, quickChecks, rememberMe } from "./app.js";
+import { loadStatus, loadHistory, watchBids, eur, el, safeImg, countdown, placeBid, quickChecks, rememberMe, smallImg } from "./app.js";
 
 const id = Number(new URLSearchParams(location.search).get("id"));
 // Bidding runs for weeks, so show the date with the time: "17 Dec, 21:43" (Amsterdam time).
@@ -104,8 +104,7 @@ async function refresh(flash) {
   $("main").hidden = false;
   document.title = `${art.title} – ${art.artist}`;
   if (first) {
-    const img = safeImg(art.image_url);
-    $("media").replaceChildren(img ? el("img", { src: img, alt: `${art.title} by ${art.artist}` }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }));
+    showPhotos([art.image_url, ...(art.images || [])].map(safeImg).filter(Boolean));
     $("lot").textContent = `Lot ${art.id}`;
     $("t").textContent = art.title;
     $("by").textContent = [art.artist, art.medium, art.size].filter(Boolean).join(" · ");
@@ -192,6 +191,26 @@ $("f").addEventListener("submit", async (ev) => {
     $("go").disabled = false; $("go").textContent = "Place bid";
   }
 });
+
+// Photos: the main one plus any extras. Swipe (or use the thumbnails) to go through them.
+function showPhotos(urls) {
+  const alt = (i) => `${art.title} by ${art.artist}` + (urls.length > 1 ? `, photo ${i + 1} of ${urls.length}` : "");
+  if (!urls.length) return $("media").replaceChildren(el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }));
+  if (urls.length === 1) return $("media").replaceChildren(el("img", { src: urls[0], alt: alt(0) }));
+  const strip = el("div", { class: "strip", tabindex: "0", "aria-label": "Photos" },
+    urls.map((u, i) => el("img", { src: u, alt: alt(i), loading: i ? "lazy" : "eager" })));
+  const thumbs = el("div", { class: "thumbs" }, urls.map((u, i) =>
+    el("button", { type: "button", class: "thumb", "aria-label": `Show photo ${i + 1}`, onclick: () => strip.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }) },
+      el("img", { src: smallImg(u), alt: "" }))));
+  const mark = () => {
+    if (!strip.clientWidth) return;
+    const i = Math.round(strip.scrollLeft / strip.clientWidth);
+    [...thumbs.children].forEach((t, j) => t.setAttribute("aria-current", j === i ? "true" : "false"));
+  };
+  strip.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
+  $("media").replaceChildren(strip, thumbs);
+  mark();
+}
 
 function tick() {
   if (!art || art.sale_type === "fixed") return;

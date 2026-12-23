@@ -9,3 +9,4 @@ insert into artworks (id, title, artist, medium, sale_type, price, min_bid, quan
  (10, 'Goat mug', 'Ivo', 'Ceramic', 'fixed', 25, null, 5, 2, null),
  (11, 'Small print', 'Nadia', 'Print', 'fixed', 40, null, 1, 1, now());
 insert into sales (artwork_id, paid_via, sold_by, amount) values (10, 'cash', 'Anna', 25), (10, 'tikkie', 'Ben', 25), (11, 'cash', 'Anna', 40);
+update artworks set image_url = 'https://example.test/fog-1.jpg', images = '{https://example.test/fog-2.jpg,https://example.test/fog-3.jpg}' where id = 7;

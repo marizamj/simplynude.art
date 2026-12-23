@@ -30,7 +30,7 @@
   <p class="muted small not-anbi" style="margin-top:40px">Note: This is a private fundraiser to support Nadia’s health and recovery and is not an ANBI-registered charity; donations, winning bids and purchases are therefore not tax-deductible.</p>
 </div>
 <script type="module">
-import { loadStatus, watchBids, eur, el, safeImg, countdown } from "./app.js";
+import { loadStatus, watchBids, eur, el, safeImg, countdown, cardImgProps } from "./app.js";
 import { AUCTION_TITLE, FUNDRAISER_URL } from "./config.js";
 
 document.getElementById("title").textContent = AUCTION_TITLE;
@@ -49,7 +49,7 @@ function card(a) {
       ? { class: "card sold", "aria-disabled": "true" }
       : { class: "card", href: `art.html?id=${a.id}` };
     return el(a.sold_at ? "div" : "a", props,
-      img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
+      img ? el("img", { ...cardImgProps(img), alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
       el("div", { class: "body" },
         el("span", { class: "lot", text: `Lot ${a.id}` }),
         el("strong", { text: a.title }),
@@ -60,7 +60,7 @@ function card(a) {
       ));
   }
   return el("a", { class: "card", href: `art.html?id=${a.id}` },
-    img ? el("img", { src: img, alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
+    img ? el("img", { ...cardImgProps(img), alt: `${a.title} by ${a.artist}`, loading: "lazy" }) : el("div", { class: "ph", role: "img", "aria-label": "No photo yet" }),
     el("div", { class: "body" },
       el("span", { class: "lot", text: `Lot ${a.id}` }),
       el("strong", { text: a.title }),

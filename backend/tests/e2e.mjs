@@ -85,6 +85,7 @@ ok((await a.textContent("#cur")).includes("100"), "current bid updates to €100
 ok(/left/.test(await a.textContent("#clock")), "countdown visible");
 ok((await a.textContent("#hist")).includes("Ann"), "history shows display name");
 ok(/\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}/.test(await a.textContent("#hist")), "bid history shows date and time");
+ok((await a.locator("#media .strip img").count()) === 3 && (await a.locator("#media .thumb").count()) === 3, "lot page shows the main photo plus extra photos");
 await a.screenshot({ path: new URL("artwork-after-bid.png", shots).pathname, fullPage: true });
 
 // ── Second bidder in another browser, too low then valid
